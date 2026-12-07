@@ -1,0 +1,94 @@
+import types
+
+import numpy as np
+import pandas as pd
+import pytest
+from sklearn.metrics import average_precision_score
+
+from gobig import checks, metrics
+
+
+@pytest.fixture
+def data():
+    rng = np.random.default_rng(0)
+    y = (rng.random(20_000) < 0.02).astype(int)
+    score = np.round(y * 0.8 + rng.normal(0, 1, len(y)), 2)  # rounding creates ties
+    return y, score, rng
+
+
+def test_ap_matches_sklearn_and_splits_exactly(data):
+    y, score, rng = data
+    w = rng.uniform(0.5, 3, len(y))
+    r = metrics.Ranking(score, y)
+    assert r.ap(np.ones(len(y))) == pytest.approx(average_precision_score(y, score))
+    assert r.ap(w) == pytest.approx(average_precision_score(y, score, sample_weight=w))
+    part = (r.precision_at_rows(w) * w)[y == 1] / w[y == 1].sum()
+    assert part.sum() == pytest.approx(r.ap(w))
+
+
+def test_budget_and_workload_agree(data):
+    y, score, _ = data
+    r, w = metrics.Ranking(score, y), np.ones(len(y))
+    assert r.reviewed(w, 200).sum() == pytest.approx(200)
+    assert metrics.Ranking(np.zeros(len(y)), y).reviewed(w, 200) == pytest.approx(np.full(len(y), 0.01))
+    need = r.alerts_to_catch(w, 0.9)
+    assert r.recall(w, need) == pytest.approx(0.9, abs=1e-6)
+    perfect = metrics.Ranking(y.astype(float), y)
+    assert perfect.alerts_to_catch(w, 0.9) == pytest.approx(0.9 * y.sum())
+
+
+def test_dropping_rows_below_every_positive_changes_nothing(data):
+    y, score, rng = data
+    score = np.where(y == 1, np.maximum(score, 0), score)
+    keep, w = metrics.rows_that_matter([score], y), rng.poisson(1.0, len(y)).astype(float)
+    assert keep.sum() < 0.7 * len(y)
+    a, b = metrics.Ranking(score, y), metrics.Ranking(score[keep], y[keep])
+    assert a.ap(w) == pytest.approx(b.ap(w[keep]))
+    assert a.alerts_to_catch(w, 0.9) == pytest.approx(b.alerts_to_catch(w[keep], 0.9))
+
+
+def test_sampled_negatives_estimate_the_whole_window(data):
+    """Keeping all positives and re-weighting 20% of negatives recovers the full-data metrics."""
+    y, score, rng = data
+    one, full = np.ones(len(y)), metrics.Ranking(score, y)
+    got = []
+    for _ in range(200):
+        keep = (y == 1) | (rng.random(len(y)) < 0.2)
+        w = np.where(y == 1, 1.0, (y == 0).sum() / (keep & (y == 0)).sum()) * keep
+        got.append([full.ap(w), full.recall(w, 1000), full.alerts_to_catch(w, 0.9)])
+    ap, recall, alerts = np.mean(got, axis=0)
+    assert ap == pytest.approx(full.ap(one), rel=0.05)
+    assert recall == pytest.approx(full.recall(one, 1000), rel=0.02)
+    assert alerts == pytest.approx(full.alerts_to_catch(one, 0.9), rel=0.02)
+
+
+def test_bootstrap_finds_a_real_gap_and_not_a_fake_one(data):
+    y, score, rng = data
+    stat, w, clusters = {"ap": lambda r, w: r.ap(w)}, np.ones(len(y)), rng.integers(0, 3000, len(y))
+    worse = [metrics.Ranking(score + rng.normal(0, 0.01, len(y)), y) for _ in range(3)]
+    better = [metrics.Ranking(score + y + rng.normal(0, 0.01, len(y)), y) for _ in range(3)]
+    s, draws = metrics.bootstrap(stat, worse, better, w, clusters, reps=100)
+    assert s["ap"]["diff_lo"] > 0 and draws.shape == (100, 2, 1)
+    s, _ = metrics.bootstrap(stat, worse, worse, w, clusters, reps=100)
+    assert s["ap"]["diff"] == 0 and s["ap"]["diff_lo"] <= 0 <= s["ap"]["diff_hi"]
+
+
+@pytest.mark.parametrize("improved, stop", [("shortcut", True), ("other", False), ("both", False)])
+def test_leak_check_tells_the_two_outcomes_apart(improved, stop):
+    """Plant an improvement in one group of positives and see whether the check says so."""
+    rng = np.random.default_rng(0)
+    y = (rng.random(30_000) < 0.03).astype(int)
+    shortcut = (y == 1) & (rng.random(len(y)) < 0.55)
+    base = y * 1.5 + rng.normal(0, 1, len(y))
+    lift = {"shortcut": shortcut, "other": (y == 1) & ~shortcut, "both": y == 1}[improved] * 1.0
+    noisy = lambda s: metrics.Ranking(s + rng.normal(0, 0.02, len(y)), y)  # noqa: E731
+    p = types.SimpleNamespace(
+        y=y, window_rows=len(y), win=pd.DataFrame({"shortcut": shortcut}),
+        bootstrap=lambda stats, reps: metrics.bootstrap(
+            stats, [noisy(base) for _ in range(3)], [noisy(base + lift) for _ in range(3)], np.ones(len(y)),
+            np.arange(len(y)), reps=reps),
+    )  # fmt: skip
+    df, verdict = checks.leak_table(p, 100)
+    assert verdict["stop"] is stop
+    parts = df[df.metric == "ap_part"].change.sum()
+    assert parts == pytest.approx(df[df.cases == "all"].change.iloc[0])

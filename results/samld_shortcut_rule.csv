@@ -1,0 +1,7 @@
+period,rule,flagged,laundering,precision,share_of_laundering_caught
+training period,"both accounts already active, first transfer between them",4668,4664,0.999143,0.57866
+training period,"same, receiver last paid over 3.5 hours ago",4532,4529,0.999338,0.561911
+training period,"sender's half only: active sender, first transfer to this receiver",549885,5829,0.0106004,0.723201
+test window,"both accounts already active, first transfer between them",1255,1255,1,0.692223
+test window,"same, receiver last paid over 3.5 hours ago",1214,1214,1,0.669608
+test window,"sender's half only: active sender, first transfer to this receiver",44902,1414,0.0314908,0.779923

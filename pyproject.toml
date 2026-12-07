@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gobig"
+version = "0.1.0"
+description = "Where does a multi-million-row context pay off in financial risk modelling?"
+requires-python = ">=3.10"
+dependencies = [
+  "duckdb>=1.1",
+  "lightgbm>=4.3",
+  "matplotlib>=3.8",
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "pyarrow>=14",
+  "scikit-learn>=1.4",
+]
+
+[project.optional-dependencies]
+api = ["tabpfn-client>=0.11.4"]
+data = ["kaggle>=1.6"]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
