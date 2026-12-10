@@ -31,14 +31,17 @@ def run_samld(features: Path, version: str, sizes, seeds, *, columns: str, max_t
             scores, rec = api.fit_predict(version, x, y, x_test, task="classification", seed=seed,
                                           max_tokens=max_tokens, state=config.DATA / "state" / f"{rid}.json")  # fmt: skip
             m = metrics.evaluate(test.y.to_numpy(), scores, w, test.typology.to_numpy(), window_rows=ds.n_window,
-                                 budgets=config.REVIEW_BUDGETS, targets=config.CATCH_TARGETS)  # fmt: skip
+                                 budgets=config.REVIEW_BUDGETS, targets=config.CATCH_TARGETS, shortcut=test.shortcut.to_numpy())  # fmt: skip
             runlog.save(rid, {
                 "dataset": "samld", "period": ds.period, "task": "laundering", "model": f"tabpfn-{version}",
                 "feature_set": columns, "n_train": rows, "is_full": rows == ds.n_train, "n_train_positives": int(y.sum()),
                 "n_features": x.shape[1], "seed": seed, "n_test": len(scores), "n_test_positives": int(test.y.sum()),
                 "metrics": m, **runlog.stamp(), **rec,
             }, scores)  # fmt: skip
-            print(f"{rid}: AP {m['ap']:.4f}  alerts to catch 90% {m['alerts_to_catch_0.9']:.0f}  {rec['time']}", flush=True)
+            cases = m["by_case"]
+            print(f"{rid}: AP {m['ap']:.4f}  alerts to catch 90% {m['alerts_to_catch_0.9']:.0f} (rule-caught cases only "
+                  f"{cases['shortcut']['alerts_to_catch_0.9']:.0f}, other cases only {cases['other']['alerts_to_catch_0.9']:.0f})  "
+                  f"{rec['time']}", flush=True)  # fmt: skip
 
 
 def main() -> None:

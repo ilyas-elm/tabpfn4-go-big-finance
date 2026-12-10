@@ -94,7 +94,7 @@ def fit_and_score(ds: samld.SamlD, n: int, seed: int, rid: str) -> None:
 def run_samld(features: Path, sizes, seeds, *, columns: str, period: str = "test", memory_gb: float = 2) -> None:
     ds = samld.SamlD(features, columns=columns, period=period, memory_gb=memory_gb)
     win = ds.window_meta()
-    y, typology = win.y.to_numpy(), win.typology.to_numpy()
+    y, typology, shortcut = win.y.to_numpy(), win.typology.to_numpy(), win.shortcut.to_numpy()
     negatives = config.SAMLD_TEST_NEGATIVES if period == "test" else len(y)
     at, w = samld.sample_test(y, negatives)
     args = dict(window_rows=ds.n_window, budgets=config.REVIEW_BUDGETS, targets=config.CATCH_TARGETS)
@@ -105,8 +105,8 @@ def run_samld(features: Path, sizes, seeds, *, columns: str, period: str = "test
             if not score_path(rid).exists():
                 fit_and_score(ds, n, seed, rid)
             s, record = np.load(score_path(rid)), json.loads(score_path(rid).with_suffix(".json").read_text())
-            m = metrics.evaluate(y[at], s[at], w, typology[at], **args)
-            full = metrics.evaluate(y, s, np.ones(len(y)), typology, **args)
+            m = metrics.evaluate(y[at], s[at], w, typology[at], shortcut=shortcut[at], **args)
+            full = metrics.evaluate(y, s, np.ones(len(y)), typology, shortcut=shortcut, **args)
             runlog.save(rid, record | {"n_test": len(at), "n_test_positives": int(y.sum()), "metrics": m,
                                        "window_metrics": full}, None)  # fmt: skip
             print(f"{rid}: window AP {full['ap']:.4f}  alerts to catch 90% {full['alerts_to_catch_0.9']:.0f}  "

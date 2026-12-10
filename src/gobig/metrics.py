@@ -73,10 +73,41 @@ class Ranking:
         return float(seen0 + (seen[b] - seen0) * (need - tp0) / (tp[b] - tp0))
 
 
-def evaluate(y, score, w, typology, *, window_rows: int, budgets, targets) -> dict:
-    """All SAML-D metrics for one run. Typologies are used here and nowhere else."""
+def case_stats(y, flag, *, window_rows: int, target: float = 0.9, budget: float = 0.001) -> dict:
+    """Metrics for the positives a rule flags ("shortcut") and for the rest ("other").
+
+    Each value is a function of (ranking, weights), so it works for a point estimate and inside
+    the bootstrap. `ap_part` splits AP exactly: the two parts add up to the overall AP. `ap_alone`
+    and the workload treat the other group's positives as if they were not in the test set.
+    """
+    pos, flag = np.asarray(y) == 1, np.asarray(flag, bool)
+    out = {}
+    for g, mask in {"shortcut": pos & flag, "other": pos & ~flag}.items():
+        keep = np.where(pos & ~mask, 0.0, 1.0)
+        out |= {
+            f"{g}|ap_part": lambda r, w, m=mask: float((r.precision_at_rows(w) * w)[m].sum() / w[pos].sum()),
+            f"{g}|ap_alone": lambda r, w, k=keep: r.ap(w * k),
+            f"{g}|alerts_to_catch_{target:g}": lambda r, w, k=keep: r.alerts_to_catch(w * k, target),
+            f"{g}|recall@{budget:g}": lambda r, w, m=mask: float(
+                (r.reviewed(w, budget * window_rows) * w)[m].sum() / w[m].sum()),
+        }  # fmt: skip
+    return out
+
+
+def evaluate(y, score, w, typology, *, window_rows: int, budgets, targets, shortcut=None) -> dict:
+    """All SAML-D metrics for one run. Typologies are used here and nowhere else.
+
+    With `shortcut` (one flag per row), the result also splits the cases into those the simulator
+    shortcut flags and the rest, so a workload number is never shown without that split.
+    """
     r, w, pos = Ranking(score, y), np.asarray(w, float), np.asarray(y) == 1
     out: dict = {"ap": r.ap(w)}
+    if shortcut is not None:
+        flag = np.asarray(shortcut, bool)
+        out["by_case"] = {g: {"cases": int((pos & (flag if g == "shortcut" else ~flag)).sum())} for g in ("shortcut", "other")}
+        for name, f in case_stats(y, flag, window_rows=window_rows).items():
+            g, m = name.split("|")
+            out["by_case"][g][m] = f(r, w)
     for t in targets:
         out[f"alerts_to_catch_{t:g}"] = r.alerts_to_catch(w, t)
     for b in budgets:

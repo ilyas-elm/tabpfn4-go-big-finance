@@ -26,6 +26,21 @@ def test_ap_matches_sklearn_and_splits_exactly(data):
     assert part.sum() == pytest.approx(r.ap(w))
 
 
+def test_split_by_case_adds_up_and_matches_each_group_alone(data):
+    y, score, rng = data
+    w = rng.uniform(0.5, 3, len(y))
+    flag = rng.random(len(y)) < 0.6
+    m = metrics.evaluate(y, score, w, np.zeros(len(y)), window_rows=len(y), budgets=[0.01], targets=[0.9], shortcut=flag)
+    cases = m["by_case"]
+    assert cases["shortcut"]["ap_part"] + cases["other"]["ap_part"] == pytest.approx(m["ap"])
+    assert cases["shortcut"]["cases"] + cases["other"]["cases"] == y.sum()
+    drop = (y == 1) & flag  # "other cases only" must equal the same ranking with the flagged cases removed
+    alone = metrics.evaluate(y[~drop], score[~drop], w[~drop], np.zeros((~drop).sum()), window_rows=len(y),
+                             budgets=[0.01], targets=[0.9])  # fmt: skip
+    assert cases["other"]["ap_alone"] == pytest.approx(alone["ap"])
+    assert cases["other"]["alerts_to_catch_0.9"] == pytest.approx(alone["alerts_to_catch_0.9"])
+
+
 def test_budget_and_workload_agree(data):
     y, score, _ = data
     r, w = metrics.Ranking(score, y), np.ones(len(y))

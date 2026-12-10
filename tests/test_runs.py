@@ -5,7 +5,7 @@ import datetime as dt
 import numpy as np
 import pytest
 
-from gobig import config, lgbm, runlog, tabpfn
+from gobig import checks, config, lgbm, runlog, tabpfn
 from test_api import Fake, client  # noqa: F401
 from test_samld import build, ledger
 
@@ -21,7 +21,7 @@ def project(tmp_path, monkeypatch):
     return tmp_path / "samld" / "features"
 
 
-def test_both_models_share_rows_and_log_every_run(project, client):  # noqa: F811
+def test_both_models_share_rows_and_log_every_run(project, client, monkeypatch):  # noqa: F811
     lgbm.run_samld(project, [1000, config.FULL], [0], columns="sender_view", memory_gb=1)
     lgbm.run_samld(project, [1000], [0], columns="sender_view", period="june", memory_gb=1)
     args = dict(columns="sender_view", max_tokens=5000, memory_gb=1)
@@ -39,3 +39,15 @@ def test_both_models_share_rows_and_log_every_run(project, client):  # noqa: F81
     for rid in saved:
         s = runlog.load_scores(rid)
         assert len(s) == runs.n_test.iloc[0] and np.isfinite(s).all()
+
+    # Every run carries the rule-caught / other split, and the checks read API predictions too.
+    assert runs["metrics.by_case.other.alerts_to_catch_0.9"].notna().all()
+    assert (runs["metrics.by_case.shortcut.cases"] + runs["metrics.by_case.other.cases"] == runs.n_test_positives).all()
+    p = checks.Pair(project, "test", "sender_view", 1000, model="tabpfn-v4")
+    assert len(p.a) == len(p.b) == 1 and len(p.y) == runs.n_test.iloc[0] and len(p.w) == len(p.rows)
+    monkeypatch.setattr(config, "SEEDS", (0,))
+    p = checks.Pair(project, "test", "sender_view", 1000)  # LightGBM: whole window, cut to the rows that matter
+    assert len(p.a) == len(p.b) == 1 and (p.w == 1).all() and len(p.y) == len(p.rows)
+    curve = checks.curve()
+    assert set(curve.model) == {"lightgbm", "tabpfn-v4"} and (curve.seeds == 1).all()
+    assert curve["window_ap"].notna().tolist() == (curve.model == "lightgbm").tolist()

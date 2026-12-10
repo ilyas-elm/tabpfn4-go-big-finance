@@ -29,10 +29,14 @@ SAMLD_TEST_SEED = 20230701
 # Share of the window an analyst reviews, and share of the laundering they want to catch.
 REVIEW_BUDGETS = (0.001, 0.005, 0.01)
 CATCH_TARGETS = (0.5, 0.8, 0.9, 0.95)
-# The headline workload metric: transfers an analyst must check, best first, to catch 90% of the
-# laundering. Chosen on June with LightGBM, before any TabPFN result (results/samld_june_workload.csv):
-# recall at a 1% budget was already at its ceiling, and the 80% and 95% targets varied far more by seed.
-HEADLINE_METRIC = "alerts_to_catch_0.9"
+# The headline metric is AP. The plain-language workload metric is the number of transfers an
+# analyst must check, best first, to catch 90% of the laundering. It was chosen on June with
+# LightGBM, before any TabPFN result (results/samld_june_workload.csv): recall at a 1% budget was
+# already at its ceiling, and the 80% and 95% targets varied far more by seed. It is always shown
+# split into cases the simulator shortcut flags and the rest (`by_case` in every run's metrics),
+# because with LightGBM nearly all of its 1M -> full saving came from the flagged cases.
+HEADLINE_METRIC = "ap"
+WORKLOAD_METRIC = "alerts_to_catch_0.9"
 
 # --- Sizes and seeds ----------------------------------------------------------
 FULL = 0  # sentinel: every training row
