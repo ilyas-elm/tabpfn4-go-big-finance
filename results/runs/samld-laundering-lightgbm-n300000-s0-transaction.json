@@ -44,32 +44,33 @@
  "finished_utc": "2026-12-07T19:55:17+00:00",
  "where": "Darwin-arm64",
  "cpus": 8,
- "n_test": 999813,
+ "test_setting": "default",
+ "n_test": 201813,
  "n_test_positives": 1813,
  "metrics": {
-  "ap": 0.0569829311444387,
+  "ap": 0.05736928587874557,
   "by_case": {
    "shortcut": {
     "cases": 1255,
-    "ap_part": 0.012940558423059854,
-    "ap_alone": 0.0063559339974555784,
-    "alerts_to_catch_0.9": 1044577.6007918234,
+    "ap_part": 0.013195846024493866,
+    "ap_alone": 0.00650823596706133,
+    "alerts_to_catch_0.9": 1044503.9159186145,
     "recall@0.001": 0.04063745019920319
    },
    "other": {
     "cases": 558,
-    "ap_part": 0.044042372721378835,
-    "ap_alone": 0.1381526714386805,
-    "alerts_to_catch_0.9": 279135.1781251658,
+    "ap_part": 0.0441734398542517,
+    "ap_alone": 0.1385572170232134,
+    "alerts_to_catch_0.9": 277377.1475998028,
     "recall@0.001": 0.14695340501792115
    }
   },
-  "alerts_to_catch_0.5": 174263.27147888133,
-  "alerts_to_catch_0.8": 676845.8355553985,
-  "alerts_to_catch_0.9": 973943.880779981,
-  "alerts_to_catch_0.95": 1154788.8844042053,
+  "alerts_to_catch_0.5": 172955.88399996466,
+  "alerts_to_catch_0.8": 676466.3062711849,
+  "alerts_to_catch_0.9": 972887.8408707256,
+  "alerts_to_catch_0.95": 1154067.474066445,
   "recall@0.001": 0.07335907335907337,
-  "precision@0.001": 0.08532089316220519,
+  "precision@0.001": 0.08532089316220383,
   "typology_recall_macro@0.001": 0.034997093324599084,
   "typologies_mostly_caught@0.001": 0,
   "typology_recall@0.001": {
@@ -92,7 +93,7 @@
    "Structuring": 0.046511627906976744
   },
   "recall@0.005": 0.11858797573083288,
-  "precision@0.005": 0.0275849504208634,
+  "precision@0.005": 0.02758495042086271,
   "typology_recall_macro@0.005": 0.06902919877721021,
   "typologies_mostly_caught@0.005": 0,
   "typology_recall@0.005": {
@@ -114,13 +115,13 @@
    "Stacked Bipartite": 0.007246376811594203,
    "Structuring": 0.12403100775193798
   },
-  "recall@0.01": 0.1588527302813017,
-  "precision@0.01": 0.018475501677229444,
-  "typology_recall_macro@0.01": 0.10636636190653345,
+  "recall@0.01": 0.1577495863210149,
+  "precision@0.01": 0.018347199582249018,
+  "typology_recall_macro@0.01": 0.10533639999697499,
   "typologies_mostly_caught@0.01": 0,
   "typology_recall@0.01": {
    "Behavioural_Change_1": 0.2028985507246377,
-   "Behavioural_Change_2": 0.29850746268656714,
+   "Behavioural_Change_2": 0.2835820895522388,
    "Bipartite": 0.07692307692307693,
    "Cash_Withdrawal": 0.3534136546184739,
    "Cycle": 0.02040816326530612,
@@ -135,7 +136,7 @@
    "Single_large": 0.02857142857142857,
    "Smurfing": 0.08176100628930817,
    "Stacked Bipartite": 0.007246376811594203,
-   "Structuring": 0.17829457364341086
+   "Structuring": 0.17571059431524547
   }
  },
  "window_metrics": {

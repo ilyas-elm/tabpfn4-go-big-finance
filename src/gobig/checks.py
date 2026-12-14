@@ -218,7 +218,7 @@ def testsize(features: Path, draws: int = 200) -> pd.DataFrame:
     is_neg, total = p.y == 0, len(p.negatives)
     where = np.full(p.window_rows, -1)
     where[p.rows] = np.arange(len(p.rows))
-    for k in (200_000, 400_000, 600_000, 800_000, 998_000, 1_250_000):
+    for k in (100_000, 120_000, 150_000, 200_000, 400_000, 600_000, 800_000, 998_000, 1_250_000):
         err = []
         for _ in range(draws):
             at = where[rng.choice(p.negatives, k, replace=False)]

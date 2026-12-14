@@ -1,0 +1,4 @@
+split,denial_rows,denied_share,rate_rows,mean_rate_bp,small_lender_share,small_county_share
+choice,499769,0.249811,341850,703.038,0.110733,0.0879026
+test,498945,0.249094,342052,702.794,0.109691,0.088136
+train,6996607,0.249496,4791256,702.995,0.110167,0.0879716

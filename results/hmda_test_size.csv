@@ -1,0 +1,9 @@
+task,test_rows,pool_rows,metric,target,error_95_at_1M,error_95_at_full,meets_target,chosen
+denial,25000,498945,ap,0.002,0.00641723,0.00631346,False,False
+denial,50000,498945,ap,0.002,0.00451326,0.0044017,False,False
+denial,100000,498945,ap,0.002,0.00356962,0.00324437,False,False
+denial,200000,498945,ap,0.002,0.00194303,0.00185664,True,True
+rate,25000,342052,rmse_bp,0.5,1.27569,1.21592,False,False
+rate,50000,342052,rmse_bp,0.5,0.941183,0.904881,False,False
+rate,100000,342052,rmse_bp,0.5,0.625726,0.560475,False,False
+rate,200000,342052,rmse_bp,0.5,0.310379,0.313078,True,True

@@ -1,0 +1,250 @@
+"""The one comparison the 5M-token allowance pays for: HMDA denial, TabPFN-4, all rows vs 1M rows.
+
+lightgbm free, no token. Is the LightGBM gain measurable on this test set with one seed per size?
+check    free. Daily and monthly tokens left, the server's row limits, and the quote for both runs.
+full     the full-size run, then stop. The fit is free; the prediction is charged.
+small    the 1M-row run. Refused until `full` is done, and refused if the server reported fewer rows.
+both     full, then small, with one token prompt. Goes on when the server reports no row count, stops
+         when it reports fewer rows or when the full-size result is clearly broken.
+compare  free. TabPFN-4 next to LightGBM, all applicants and small lenders, on the same test rows.
+
+Both runs use seed 0 and the same 100k test rows. Every server reply is logged to data/state/.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+
+import numpy as np
+import pandas as pd
+
+from . import api, config, hmda, lgbm, metrics, runlog
+
+TASK, SEED, SMALL = "denial", 0, 1_000_000
+SEGMENTS = ("all", "small_lender")
+
+
+class FewerRows(RuntimeError):
+    """The server reported using fewer training rows than were sent."""
+
+
+def run_id(rows: int) -> str:
+    return runlog.run_id("hmda_denial", TASK, "tabpfn-v4", rows, SEED)
+
+
+def log_path(rid: str):
+    return config.DATA / "state" / f"{rid}.replies.jsonl"
+
+
+def preflight(train_sizes: list[int], n_cols: int) -> list[int]:
+    """Quote the runs still to pay for and refuse unless all of them fit in today's and this month's tokens."""
+    from tabpfn_client.client import ServiceClient
+
+    u = api.usage_numbers()
+    show = ("daily_tokens_used", "daily_token_limit", "monthly_tokens_used", "monthly_token_limit", "daily_usage",
+            "daily_limit", "daily_reset_time", "monthly_usage", "monthly_limit", "monthly_reset_time",
+            "current_usage", "usage_limit", "reset_time")  # fmt: skip
+    print("usage reported by the server:")
+    for k in show:
+        if u.get(k) is not None:
+            print(f"  {k}: {u[k]}")
+    limits = ServiceClient.get_settings()
+    v4 = {str(getattr(k, "value", k)): v for k, v in limits.model_limits.items()}["v4"]
+    print(f"v4 limits: {v4.train_set_max_rows:,} training rows, {v4.train_set_max_cells:,} cells per estimator, "
+          f"{v4.train_set_max_upload_cells:,} cells per upload, {limits.dataset_max_size_bytes:,} bytes")  # fmt: skip
+    for n in train_sizes:
+        if n > v4.train_set_max_rows or n * n_cols > v4.train_set_max_cells:
+            raise SystemExit(f"{n:,} rows is above the server's limit per estimator: it would have to drop rows")
+    quotes = [api.quote("v4", n, config.HMDA_TEST_ROWS[TASK], n_cols) for n in train_sizes]
+    for n, q in zip(train_sizes, quotes):
+        print(f"quote, {n:,} training rows + {config.HMDA_TEST_ROWS[TASK]:,} test rows: {q:,} tokens")
+    pairs = {"daily": ("daily_token_limit", "daily_tokens_used"), "monthly": ("monthly_token_limit", "monthly_tokens_used"),
+             "current": ("usage_limit", "current_usage")}  # fmt: skip
+    left = {k: int(u[a]) - int(u.get(b) or 0) for k, (a, b) in pairs.items() if u.get(a) is not None and int(u[a]) != -1}
+    print(f"together {sum(quotes):,}; left: " + ", ".join(f"{k} {v:,}" for k, v in left.items()))
+    if any(sum(quotes) > v for v in left.values()):
+        raise SystemExit("STOP: the runs do not fit in what is left. Nothing was sent.")
+    print("OK: the runs fit.")
+    return quotes
+
+
+def already_charged(rid: str) -> bool:
+    """A prediction was submitted before the process died: the rerun picks it up and pays nothing new."""
+    return any((config.DATA / "state").glob(f"{rid}.[0-9]*.*"))
+
+
+def still_to_pay(sizes: list[int]) -> list[int]:
+    return [n for n in sizes if not runlog.exists(run_id(n)) and not already_charged(run_id(n))]
+
+
+# Best single field for denial has AP 0.559 (results/hmda_single_feature.csv). A 41-field model below
+# that means something is broken, such as swapped classes, and a second paid run would be wasted.
+BROKEN_AP = 0.559
+
+
+def both(ds: hmda.Hmda) -> None:
+    cols = len(ds.features)
+    preflight(still_to_pay([ds.n_train, SMALL]), cols)
+    cap = api.quote("v4", ds.n_train, config.HMDA_TEST_ROWS[TASK], cols)
+    print("\n=== full size", flush=True)
+    if run(ds, config.FULL, cap) == "fewer":
+        raise SystemExit("STOP: the server reports fewer training rows than were sent. The 1M run was not sent.")
+    ap = json.loads((config.RESULTS / "runs" / f"{run_id(ds.n_train)}.json").read_text())["metrics"]["ap"]
+    if ap < BROKEN_AP:
+        raise SystemExit(f"STOP: full-size AP is {ap:.3f}, below a single field's {BROKEN_AP}. The 1M run was not sent.")
+    print("\n=== 1M rows", flush=True)
+    preflight(still_to_pay([SMALL]), cols)
+    run(ds, SMALL, api.quote("v4", SMALL, config.HMDA_TEST_ROWS[TASK], cols))
+    u = api.usage_numbers()
+    print(f"monthly tokens used, according to the server: {u.get('monthly_tokens_used', u['current_usage']):,}")
+    print("=== BOTH DONE", flush=True)
+
+
+def rows_verdict(rid: str, sent: int) -> str:
+    """'fewer', 'all' or 'not reported', from the logged server replies."""
+    seen = api.reported_rows(log_path(rid))
+    for endpoint, name, v in seen:
+        print(f"  server reports {name} = {v:,} ({endpoint})")
+    if any(v < 0.99 * sent for _, _, v in seen):
+        return "fewer"
+    return "all" if seen else "not reported"
+
+
+def run(ds: hmda.Hmda, n: int, quote: int) -> str:
+    """One paid run. The row check happens after the free fit and again after the prediction."""
+    rows = ds.n_train if n == config.FULL else n
+    rid, meta = run_id(rows), ds.eval_meta("test")
+    if runlog.exists(rid):
+        print(f"{rid} is already done")
+        return json.loads((config.RESULTS / "runs" / f"{rid}.json").read_text())["rows_check"]
+    at = hmda.sample_test(meta, config.HMDA_TEST_ROWS[TASK])
+    x_test, test = ds.load_eval("test").iloc[at].reset_index(drop=True), meta.iloc[at]
+    x, y, _ = ds.load_train(n, SEED)
+    if len(x) != rows:
+        raise RuntimeError(f"built {len(x):,} training rows, expected {rows:,}")
+
+    def gate(model):
+        print(f"fit accepted, id {getattr(model, 'model_id_', None)}, timings {model.get_timings().get('fit')}", flush=True)
+        if rows_verdict(rid, rows) == "fewer":
+            raise FewerRows(f"STOP: the server reports fewer than the {rows:,} training rows sent. Nothing was charged.")
+
+    cats = [i for i, c in enumerate(x.columns) if isinstance(x[c].dtype, pd.CategoricalDtype)]
+    print(f"sending {len(x):,} training rows and {len(x_test):,} test rows", flush=True)
+    before = api.usage_numbers()
+    with api.log_replies(log_path(rid)):
+        p, rec = api.fit_predict("v4", x, y.astype(int), x_test, task="classification", seed=SEED,
+                                 max_tokens=quote + 1, state=config.DATA / "state" / f"{rid}.json",
+                                 model_args={"categorical_features_indices": cats}, before_predict=gate)  # fmt: skip
+    after = api.usage_numbers()
+    verdict = rows_verdict(rid, rows)
+    runlog.save(rid, {
+        "dataset": "hmda_denial", "period": "2023", "task": TASK, "model": "tabpfn-v4", "feature_set": "all",
+        "n_train": rows, "is_full": rows == ds.n_train, "n_train_positives": int(y.sum()), "n_features": x.shape[1],
+        "seed": SEED, "n_test": len(p), "metrics": lgbm.hmda_evaluate(TASK, test, p), "rows_check": verdict,
+        "tokens_charged": int(after["current_usage"]) - int(before["current_usage"]), **runlog.stamp(), **rec,
+    }, p)  # fmt: skip
+    runlog.table()
+    print(f"saved {rid}; training rows according to the server: {verdict}; server time {rec['server_time']}")
+    return verdict
+
+
+def lightgbm_check(reps: int = 1000) -> pd.DataFrame:
+    """LightGBM's 1M -> full AP gain on the API test set, one seed pair at a time, rows resampled.
+
+    Rule set before running it: measurable means every seed's 95% interval excludes zero."""
+    ds = hmda.Hmda(hmda.table_path(), TASK)
+    meta = ds.eval_meta("test")
+    at = hmda.sample_test(meta, config.HMDA_TEST_ROWS[TASK])
+    test, y = meta.iloc[at], meta.iloc[at].y.to_numpy(dtype=float)
+    ap = metrics.denial_stats(config.HMDA_REVIEW_SHARES)["ap"]
+    masks = {"all": np.ones(len(y)), "small_lender": test.small_lender.to_numpy(dtype=float)}
+    draws = [np.bincount(np.random.default_rng(i).integers(len(y), size=len(y)), minlength=len(y)) for i in range(reps)]
+    rows = []
+    for seed in config.SEEDS:
+        a, b = (metrics.hmda_model(TASK, np.load(lgbm.hmda_score_path(lgbm.hmda_rid(TASK, n, seed), "test"))[at], y)
+                for n in (SMALL, ds.n_train))  # fmt: skip
+        for seg, m in masks.items():
+            d = np.array([ap(b, w * m) - ap(a, w * m) for w in draws])
+            lo, hi = np.quantile(d, [0.025, 0.975])
+            rows.append({"rows": seg, "seed": seed, "test_rows": int(m.sum()), "denied": int((m * y).sum()), "ap_1M": ap(a, m),
+                         "ap_full": ap(b, m), "gain": ap(b, m) - ap(a, m), "lo": lo, "hi": hi, "se": d.std(),
+                         "measurable": bool(lo > 0 or hi < 0)})  # fmt: skip
+    df = pd.DataFrame(rows).sort_values(["rows", "seed"])
+    df.to_csv(config.RESULTS / "hmda_100k_check.csv", index=False, float_format="%.6g")
+    print(df.to_string(index=False))
+    return df
+
+
+def compare(reps: int = 2000) -> pd.DataFrame:
+    """AP and decisions called right at 1M and full, the gain, and TabPFN-4 minus LightGBM.
+
+    Test rows are resampled, the same draw for every model. One seed per fit, so the intervals do not
+    include how much a result moves with the seed."""
+    ds = hmda.Hmda(hmda.table_path(), TASK)
+    meta = ds.eval_meta("test")
+    at = hmda.sample_test(meta, config.HMDA_TEST_ROWS[TASK])
+    test, y = meta.iloc[at], meta.iloc[at].y.to_numpy(dtype=float)
+    sizes = {"1M": SMALL, "full": ds.n_train}
+    models = {}
+    for size, n in sizes.items():
+        models["lightgbm", size] = np.load(lgbm.hmda_score_path(lgbm.hmda_rid(TASK, n, SEED), "test"))[at]
+        models["tabpfn-v4", size] = runlog.load_scores(run_id(n))
+    preds = {k: metrics.hmda_model(TASK, v, y) for k, v in models.items()}
+    stats = {k: metrics.denial_stats(config.HMDA_REVIEW_SHARES)[k] for k in ("ap", "accuracy@0.5")}
+    masks = {"all": np.ones(len(y)), "small_lender": test.small_lender.to_numpy(dtype=float)}
+
+    def values(w):
+        out = {}
+        for seg in SEGMENTS:
+            for name, f in stats.items():
+                v = {k: f(p, w * masks[seg]) for k, p in preds.items()}
+                for m in ("lightgbm", "tabpfn-v4"):
+                    out[seg, name, m, "1M"], out[seg, name, m, "full"] = v[m, "1M"], v[m, "full"]
+                    out[seg, name, m, "gain"] = v[m, "full"] - v[m, "1M"]
+                for q in ("1M", "full", "gain"):
+                    out[seg, name, "tabpfn-v4 minus lightgbm", q] = out[seg, name, "tabpfn-v4", q] - out[seg, name, "lightgbm", q]
+        return out
+
+    point, rng = values(np.ones(len(y))), np.random.default_rng(0)
+    boot = pd.DataFrame([values(np.bincount(rng.integers(len(y), size=len(y)), minlength=len(y)).astype(float)) for _ in range(reps)])
+    rows = []
+    for i, (key, v) in enumerate(point.items()):
+        lo, hi = boot.iloc[:, i].quantile([0.025, 0.975])
+        rows.append(dict(zip(("rows", "metric", "model", "quantity"), key)) | {"value": v, "lo": lo, "hi": hi})
+    df = pd.DataFrame(rows).assign(test_rows=len(y), seed=SEED)
+    df.to_csv(config.RESULTS / "hmda_tabpfn_vs_lightgbm.csv", index=False, float_format="%.6g")
+    print(df.to_string(index=False))
+    return df
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("step", choices=["lightgbm", "check", "full", "small", "both", "compare"])
+    p.add_argument("--rows-not-reported-ok", action="store_true", help="allow `small` when the server did not say how many rows it used")
+    a = p.parse_args()
+    if a.step in ("compare", "lightgbm"):
+        compare() if a.step == "compare" else lightgbm_check()
+        return
+    ds = hmda.Hmda(hmda.table_path(), TASK)
+    cols = len(ds.features)
+    if a.step == "small":
+        f = config.RESULTS / "runs" / f"{run_id(ds.n_train)}.json"
+        if not f.exists():
+            raise SystemExit("run `full` first")
+        verdict = json.loads(f.read_text())["rows_check"]
+        if verdict == "fewer" or (verdict == "not reported" and not a.rows_not_reported_ok):
+            raise SystemExit(f"STOP: training rows used by the full-size run: {verdict}. Nothing was sent.")
+    api.load_token()
+    if a.step == "check":
+        preflight([ds.n_train, SMALL], cols)
+    elif a.step == "both":
+        both(ds)
+    elif a.step == "full":
+        run(ds, config.FULL, preflight([ds.n_train, SMALL], cols)[0])  # both must still fit
+    else:
+        run(ds, SMALL, preflight([SMALL], cols)[0])
+
+
+if __name__ == "__main__":
+    main()

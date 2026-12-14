@@ -107,3 +107,26 @@ def test_leak_check_tells_the_two_outcomes_apart(improved, stop):
     assert verdict["stop"] is stop
     parts = df[df.metric == "ap_part"].change.sum()
     assert parts == pytest.approx(df[df.cases == "all"].change.iloc[0])
+
+
+def test_hmda_metrics_match_sklearn(data):
+    from sklearn.metrics import brier_score_loss, mean_absolute_error, mean_squared_error, roc_auc_score
+
+    y, score, rng = data
+    p = 1 / (1 + np.exp(-score))
+    seg = rng.random(len(y)) < 0.3
+    m = metrics.evaluate_hmda("denial", y, p, {"seg": seg}, shares=[0.1], bands=[])
+    assert m["auc"] == pytest.approx(roc_auc_score(y, p))
+    assert m["brier"] == pytest.approx(brier_score_loss(y, p))
+    assert m["seg"]["auc"] == pytest.approx(roc_auc_score(y[seg], p[seg]))
+    assert m["seg"]["ap"] == pytest.approx(average_precision_score(y[seg], p[seg]))
+    top = np.argsort(-p)[: len(y) // 10]
+    assert m["precision@0.1"] == pytest.approx(y[top].mean(), abs=0.01)
+    truth = rng.normal(700, 80, len(y))
+    pred = truth + rng.normal(0, 30, len(y))
+    r = metrics.evaluate_hmda("rate", truth, pred, {"seg": seg}, shares=[], bands=[25])
+    assert r["rmse_bp"] == pytest.approx(mean_squared_error(truth, pred) ** 0.5)
+    assert r["mae_bp"] == pytest.approx(mean_absolute_error(truth, pred))
+    assert r["median_error_bp"] == pytest.approx(np.median(np.abs(truth - pred)), rel=1e-3)
+    assert r["within_25bp"] == pytest.approx(np.mean(np.abs(truth - pred) <= 25))
+    assert r["seg"]["mae_bp"] == pytest.approx(mean_absolute_error(truth[seg], pred[seg]))

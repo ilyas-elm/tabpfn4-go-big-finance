@@ -48,13 +48,14 @@ class Fake:
     def submit_predict(self, x, output_type="preds"):
         type(self).predicts += 1
         self._pending_predict = x.select_dtypes("number").iloc[:, 0].to_numpy() / 1000
+        self._probas = output_type == "probas"
 
     def wait_for_predict(self):
         type(self).crash_on_wait -= 1
         if type(self).crash_on_wait == 0:
             raise ConnectionError("notebook died")
         p, self._pending_predict = self._pending_predict, None
-        return np.c_[1 - p, p]
+        return np.c_[1 - p, p] if getattr(self, "_probas", True) else p
 
     def get_timings(self):
         return {"fit": {"fit_s": 1.0}, "predict": {"predict_s": 2.0}}
@@ -119,3 +120,47 @@ def test_quote_splits_like_the_runs_do(client):
     assert api.quote("v3.5", 1_000_000, 600_000, 30) == 3000  # 250k test rows per request at 1M training rows
     assert [q[1][0] for q in client] == [250_000, 250_000, 100_000]
     assert client[0][2:] == ("v3.5", 8)
+
+
+def test_token_paste_accidents_are_undone():
+    for text in ("abc.def", " abc.def\r\n", "'abc.def'", "Bearer abc.def", 'export TABPFN_TOKEN="abc.def"', "\x1b[200~abc.\ndef\x1b[201~"):
+        assert api.clean_token(text) == "abc.def"
+
+
+def test_long_token_is_read_whole_and_never_shown(tmp_path):
+    """Through a real pseudo-terminal: a 3,000-character paste, a refusal first, then acceptance."""
+    import os
+    import pty
+    import select
+    import time
+    from pathlib import Path
+
+    good = "k" * 3000
+    code = (
+        "import sys; sys.path.insert(0, %r)\n"
+        "from gobig import api\n"
+        "api.token_problem = lambda t: None if t == 'k' * 3000 else 'the server answered 401'\n"
+        "api.load_token(); import os; print('LEN', len(os.environ['TABPFN_TOKEN']))\n"
+    ) % str(Path(api.__file__).parents[1])
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.environ.pop("TABPFN_TOKEN", None)
+        os.execv(sys.executable, [sys.executable, "-c", code])
+    out, sent, end = b"", 0, time.time() + 60
+    while time.time() < end and b"LEN" not in out:
+        if select.select([fd], [], [], 0.2)[0]:
+            try:
+                out += os.read(fd, 4096)
+            except OSError:
+                break
+        if out.count(b"not saved): ") > sent:
+            time.sleep(0.3)
+            text = (b"wrongtoken", good.encode())[min(sent, 1)] + b"\r"
+            sent += 1
+            for i in range(0, len(text), 500):
+                os.write(fd, text[i : i + 500])
+                time.sleep(0.02)
+    os.waitpid(pid, 0)
+    text = out.decode(errors="ignore")
+    assert "10 characters arrived" in text and "Token accepted." in text and "LEN 3000" in text
+    assert "wrongtoken" not in text and "kkk" not in text

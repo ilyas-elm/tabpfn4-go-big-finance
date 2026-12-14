@@ -1,0 +1,62 @@
+"""The price module against a fake client, and the price rule against the quotes the server gave."""
+
+import sys
+import types
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from gobig import api, prices
+from test_api import client  # noqa: F401
+
+GRID = Path(__file__).parents[1] / "results" / "api_price_grid.csv"
+
+
+def test_quoted_prices_follow_the_stated_rule():
+    """Docstring of prices.py: a quadratic in (training rows capped at 1M + test rows) per request."""
+    g = pd.read_csv(GRID)
+    per_request = []
+    for r in g.itertuples():
+        per = api.rows_per_request(r.model, r.train_rows)
+        sizes = [min(per, r.test_rows - s) for s in range(0, r.test_rows, per)]
+        per_request.append([min(r.train_rows, 1_000_000) + m for m in sizes])
+    single = [(n[0], t) for n, t in zip(per_request, g.tokens) if len(n) == 1]
+    a, b, c = np.polyfit([n for n, _ in single], [t for _, t in single], 2)
+    predicted = [sum(a * n**2 + b * n + c for n in ns) for ns in per_request]
+    assert np.allclose(predicted, g.tokens, rtol=1e-3)
+    big = g[(g.model == "v4") & (g.train_rows >= 1_000_000)]
+    assert big.groupby("test_rows").tokens.nunique().eq(1).all()  # 1M, 3M and 7.9M training rows cost the same
+
+
+def test_plan_follows_the_agreed_order_and_adds_up(client, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(sys.modules["tabpfn_client"], "estimate_cost",
+                        lambda a, b, **kw: types.SimpleNamespace(estimated_cost=min(a.shape[0], 10**6) + b.shape[0]))  # fmt: skip
+    q = prices.quote_plan()
+    s = prices.by_step(q)
+    assert [i[0] for i in s.index] == ["A", "B", "C", "D"]
+    assert s.running_total.iloc[-1] == q.tokens.sum() == q.running_total.iloc[-1]
+    assert q.fits.sum() == 30 and (q[q.task == "samld"].test_rows == 201_813).all()
+    fallback = prices.quote_plan({"samld": 121_813})
+    assert fallback.tokens.sum() < q.tokens.sum()
+
+
+def test_local_rule_matches_the_server_quotes():
+    g = pd.read_csv(GRID)
+    local = [prices.local_quote(m, n, k) for m, n, k in g[["model", "train_rows", "test_rows"]].itertuples(index=False)]
+    assert np.allclose(local, g.tokens, rtol=1e-3)
+    q = prices.quote_plan(quote=prices.local_quote)
+    assert q.fits.sum() == 30 and q.running_total.is_monotonic_increasing
+
+
+def test_prices_notebook_carries_every_module_it_needs(tmp_path):
+    """The notebook writes its own copy of the code; importing it from an empty folder must work."""
+    import json
+    import subprocess
+
+    nb = json.loads((Path(__file__).parents[1] / "notebooks" / "01_api_prices.ipynb").read_text())
+    code = next("".join(c["source"]) for c in nb["cells"] if "open('gobig/" in "".join(c["source"]))
+    script = code + "\nimport sys\nsys.path.insert(0, '.')\nfrom gobig import api, prices\n"
+    r = subprocess.run([sys.executable, "-I", "-c", script], cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

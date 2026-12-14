@@ -1,0 +1,100 @@
+{
+ "run_id": "hmda_rate-rate-lightgbm-n4791256-s0",
+ "dataset": "hmda_rate",
+ "period": "2023",
+ "task": "rate",
+ "model": "lightgbm",
+ "model_version": "4.7.0",
+ "feature_set": "all",
+ "n_train": 4791256,
+ "is_full": true,
+ "n_train_positives": null,
+ "n_features": 43,
+ "seed": 0,
+ "time": {
+  "load_s": 4.104974249999941,
+  "fit_s": 1032.8174191239998,
+  "predict_s": 146.35208779100003,
+  "predict_rows": 683902
+ },
+ "fit": {
+  "trees": 12645,
+  "val_rmse": 73.19286911700476,
+  "val_rows": 479369,
+  "select_s": 521.8480112079999,
+  "refit_s": 510.9694079159999
+ },
+ "params": {
+  "objective": "regression",
+  "metric": "rmse",
+  "learning_rate": 0.1,
+  "num_leaves": 63,
+  "min_data_in_leaf": 50,
+  "feature_fraction": 0.8,
+  "bagging_fraction": 0.8,
+  "bagging_freq": 1,
+  "lambda_l2": 1.0,
+  "max_bin": 255,
+  "deterministic": true,
+  "force_row_wise": true,
+  "verbosity": -1,
+  "max_trees": 50000,
+  "patience": 150
+ },
+ "finished_utc": "2026-12-11T21:33:30+00:00",
+ "where": "Darwin-arm64",
+ "cpus": 8,
+ "n_test": 200000,
+ "metrics": {
+  "rmse_bp": 73.02372770741545,
+  "mae_bp": 53.39214814305849,
+  "median_error_bp": 41.97528076171875,
+  "within_12.5bp": 0.160915,
+  "within_25bp": 0.313855,
+  "within_50bp": 0.576175,
+  "small_lender": {
+   "rows": 19007,
+   "rmse_bp": 81.5566660935303,
+   "mae_bp": 59.16052075871058,
+   "median_error_bp": 45.95989990234375,
+   "within_12.5bp": 0.14452570105750512,
+   "within_25bp": 0.2876834850318304,
+   "within_50bp": 0.5356447624559373
+  },
+  "small_county": {
+   "rows": 15950,
+   "rmse_bp": 75.33186847876719,
+   "mae_bp": 55.02976216142852,
+   "median_error_bp": 43.18292236328125,
+   "within_12.5bp": 0.15768025078369907,
+   "within_25bp": 0.30996865203761753,
+   "within_50bp": 0.5644514106583072
+  }
+ },
+ "window_metrics": {
+  "rmse_bp": 73.01240767625313,
+  "mae_bp": 53.46589860841648,
+  "median_error_bp": 42.02166748046875,
+  "within_12.5bp": 0.1605165296504625,
+  "within_25bp": 0.3132798521862173,
+  "within_50bp": 0.5760206050542023,
+  "small_lender": {
+   "rows": 32331,
+   "rmse_bp": 82.41974515623122,
+   "mae_bp": 59.464918512986515,
+   "median_error_bp": 46.12213134765625,
+   "within_12.5bp": 0.143793882032724,
+   "within_25bp": 0.2848040580248059,
+   "within_50bp": 0.5343169094676935
+  },
+  "small_county": {
+   "rows": 27273,
+   "rmse_bp": 75.47033604760534,
+   "mae_bp": 55.2504602826391,
+   "median_error_bp": 43.26849365234375,
+   "within_12.5bp": 0.15487845121548785,
+   "within_25bp": 0.30506361603050636,
+   "within_50bp": 0.5633043669563305
+  }
+ }
+}

@@ -19,11 +19,15 @@ SAMLD_PERIODS = {
     "test": {"val_start": "2023-06-01", "test_start": "2023-07-01", "test_end": "2023-08-24"},
 }
 
-# Test rows sent to the API: every positive in the window, plus this many randomly drawn
-# negatives, each weighted so the sample stands for the whole window. Sized with LightGBM so that
-# 95% of sampling errors in AP stay below 0.007 (results/samld_test_size.csv). With the 1,813
-# positives this is just under TabPFN-4's limit of 1,000,000 test rows per request.
-SAMLD_TEST_NEGATIVES = 998_000
+# Test rows sent to the API: every positive in the window, plus a random sample of negatives,
+# each weighted so the sample stands for the whole window. A smaller sample is inside a larger one.
+# The API price grows with the square of (training rows + test rows), so the token budget sets
+# the size (decided 2026-12-10): 200,000 negatives, or 120,000 if the quota stays at 5M tokens.
+# Neither meets the target fixed before prices were known (95% of AP errors below 0.007, met by
+# 998,000 negatives); results/samld_test_size.csv gives the error of each size.
+SAMLD_TEST_SETTINGS = {"default": 200_000, "fallback": 120_000}
+SAMLD_TEST_SETTING = os.environ.get("GOBIG_SAMLD_TEST", "default")
+SAMLD_TEST_NEGATIVES = SAMLD_TEST_SETTINGS[SAMLD_TEST_SETTING]
 SAMLD_TEST_SEED = 20230701
 
 # Share of the window an analyst reviews, and share of the laundering they want to catch.
@@ -37,6 +41,14 @@ CATCH_TARGETS = (0.5, 0.8, 0.9, 0.95)
 # because with LightGBM nearly all of its 1M -> full saving came from the flagged cases.
 HEADLINE_METRIC = "ap"
 WORKLOAD_METRIC = "alerts_to_catch_0.9"
+
+# --- HMDA 2023 ------------------------------------------------------------------
+# Rows of the test pool sent to the API, per task. Sized with LightGBM (results/hmda_test_size.csv).
+# API test sets. The size check (results/hmda_test_size.csv) gives 200k for both. Denial is fixed at
+# 100k for every run, decided before any TabPFN result, so that two fits at 1M+ rows fit in 5M tokens.
+HMDA_TEST_ROWS = {"denial": 100_000, "rate": 200_000}
+HMDA_REVIEW_SHARES = (0.10, 0.25)  # share of applications reviewed, riskiest first
+HMDA_RATE_BANDS_BP = (12.5, 25, 50)  # "priced within" this many basis points
 
 # --- Sizes and seeds ----------------------------------------------------------
 FULL = 0  # sentinel: every training row

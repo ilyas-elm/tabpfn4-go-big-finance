@@ -23,6 +23,7 @@ class Ranking:
         self.ends = np.r_[np.flatnonzero(np.diff(s)), len(s) - 1]  # last row of each tied block
         self.y = np.asarray(y, float)
         self._yo = self.y[self.order]
+        self.score = score
 
     def _cumulative(self, w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Positive weight and total weight down to the end of each block."""
@@ -61,6 +62,14 @@ class Ranking:
 
     def recall(self, w: np.ndarray, alerts: float) -> float:
         return float((self.reviewed(w, alerts) * self.y * w).sum() / (self.y * w).sum())
+
+    def auc(self, w: np.ndarray) -> float:
+        """Chance that a random positive outranks a random negative; ties count half."""
+        wo = w[self.order]
+        pos = np.add.reduceat(wo * self._yo, np.r_[0, self.ends[:-1] + 1])
+        neg = np.add.reduceat(wo * (1 - self._yo), np.r_[0, self.ends[:-1] + 1])
+        neg_above = np.cumsum(neg) - neg
+        return float(np.sum(pos * (neg.sum() - neg_above - neg + 0.5 * neg)) / (pos.sum() * neg.sum()))
 
     def alerts_to_catch(self, w: np.ndarray, target: float) -> float:
         """How many transfers must be reviewed, best first, to catch `target` of the positives."""
@@ -161,3 +170,62 @@ def bootstrap(stats, a: list[Ranking], b: list[Ranking], w, clusters, *, reps: i
         for i, s in enumerate(names)
     }  # fmt: skip
     return summary, draws
+
+
+# --- HMDA ---------------------------------------------------------------------
+
+
+class Pred:
+    """A regression model's predictions and the true values, shaped like Ranking for the bootstrap."""
+
+    def __init__(self, pred: np.ndarray, y: np.ndarray) -> None:
+        self.p, self.y = np.asarray(pred, float), np.asarray(y, float)
+        self.err = np.abs(self.p - self.y)
+        self._order = np.argsort(self.err, kind="stable")
+
+
+def weighted_median(r: Pred, w: np.ndarray) -> float:
+    c = np.cumsum(w[r._order])
+    return float(r.err[r._order][np.searchsorted(c, 0.5 * c[-1])])
+
+
+def denial_stats(shares) -> dict:
+    """Every denial metric as a function of (Ranking, weights). Scores must be probabilities."""
+    stats = {
+        "ap": lambda r, w: r.ap(w),
+        "auc": lambda r, w: r.auc(w),
+        "brier": lambda r, w: float(np.sum(w * (r.score - r.y) ** 2) / w.sum()),
+        "accuracy@0.5": lambda r, w: float(np.sum(w * ((r.score >= 0.5) == (r.y == 1))) / w.sum()),
+        "reviews_to_catch_0.8": lambda r, w: r.alerts_to_catch(w, 0.8) / w.sum(),
+    }
+    for s in shares:
+        stats[f"recall@{s:g}"] = lambda r, w, s=s: r.recall(w, s * w.sum())
+        stats[f"precision@{s:g}"] = lambda r, w, s=s: float(
+            (lambda share: (share * r.y * w).sum() / (share * w).sum())(r.reviewed(w, s * w.sum())))
+    return stats
+
+
+def rate_stats(bands) -> dict:
+    """Every rate metric as a function of (Pred, weights), in basis points."""
+    stats = {
+        "rmse_bp": lambda r, w: float(np.sqrt(np.sum(w * r.err**2) / w.sum())),
+        "mae_bp": lambda r, w: float(np.sum(w * r.err) / w.sum()),
+        "median_error_bp": weighted_median,
+    }
+    for b in bands:
+        stats[f"within_{b:g}bp"] = lambda r, w, b=b: float(np.sum(w * (r.err <= b)) / w.sum())
+    return stats
+
+
+def hmda_model(task: str, pred: np.ndarray, y: np.ndarray):
+    return Ranking(pred, y) if task == "denial" else Pred(pred, y)
+
+
+def evaluate_hmda(task: str, y, pred, segments: dict, *, shares, bands) -> dict:
+    """All metrics on all rows, and again on each segment (small lenders, small counties)."""
+    stats = denial_stats(shares) if task == "denial" else rate_stats(bands)
+    m, w = hmda_model(task, pred, y), np.ones(len(y))
+    out = {k: f(m, w) for k, f in stats.items()}
+    for name, mask in segments.items():
+        out[name] = {"rows": int(mask.sum())} | {k: f(m, w * mask) for k, f in stats.items()}
+    return out

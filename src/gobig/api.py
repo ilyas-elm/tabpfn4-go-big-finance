@@ -8,7 +8,11 @@ Kaggle/Colab secrets. It is never written anywhere.
 
 from __future__ import annotations
 
+import contextlib
+import json
 import os
+import re
+import sys
 import time
 from pathlib import Path
 
@@ -37,7 +41,69 @@ def load_token() -> None:
 
         os.environ["TABPFN_TOKEN"] = userdata.get("TABPFN_TOKEN")
     except ImportError:
-        raise SystemExit("Set TABPFN_TOKEN, or add it as a Kaggle/Colab secret.") from None
+        if not sys.stdin.isatty():
+            raise SystemExit("Set TABPFN_TOKEN, or add it as a Kaggle/Colab secret.") from None
+        os.environ["TABPFN_TOKEN"] = _ask_token()
+
+
+def clean_token(text: str) -> str:
+    """Undo common paste accidents: terminal paste markers, spaces, line breaks, quotes, a name or 'Bearer' in front."""
+    text = re.sub(r"\x1b\[20[01]~", "", text)
+    text = "".join(c for c in text if c.isprintable() and not c.isspace())
+    return re.sub(r"^(export)?(TABPFN_TOKEN=|Bearer)", "", text.strip("'\"")).strip("'\"")
+
+
+def token_problem(token: str) -> str | None:
+    """None if the server accepts the token, otherwise what is wrong. Free; never shows the token."""
+    from tabpfn_client.client import ServiceClient
+
+    path = ServiceClient.server_endpoints.protected_root.path
+    r = ServiceClient.httpx_client.get(path, headers={"Authorization": f"Bearer {token}"})
+    if r.status_code == 200:
+        return None
+    with contextlib.suppress(ValueError, AttributeError):
+        reply = r.json()
+        return f"the server answered {r.status_code}: {reply.get('message') or reply.get('detail')}".replace(token, "<token>")
+    return f"the server answered {r.status_code}"
+
+
+def _ask_token(tries: int = 5) -> str:
+    """Ask for the token by hand. It is not shown, and is kept only in this process."""
+    for _ in range(tries):
+        token = clean_token(_read_hidden("Prior Labs token (hidden, not saved): "))
+        if not token:
+            print("Nothing arrived. Copy the token again, paste it here, then press Enter.")
+            continue
+        problem = token_problem(token)
+        if problem is None:
+            print("Token accepted.")
+            return token
+        print(f"Not accepted ({len(token)} characters arrived): {problem}")
+        print("Copy the whole token from https://platform.priorlabs.ai/account/api-keys and paste it again, or press Ctrl-C to stop.")
+    raise SystemExit("No working token. Nothing was sent or spent.")
+
+
+def _read_hidden(prompt: str) -> str:
+    """Like getpass, but a paste longer than the terminal's line buffer (about 1,000 characters) is not cut."""
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    print(prompt, end="", flush=True)
+    data = b""
+    try:
+        tty.setcbreak(fd)
+        while not data.endswith((b"\n", b"\r")):
+            c = os.read(fd, 4096)
+            if not c or c == b"\x04":
+                break
+            for b in c:
+                data = data[:-1] if b in (8, 127) else data + bytes([b])
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        print()
+    return data.decode(errors="ignore")
 
 
 def shape_only(rows: int, cols: int) -> np.ndarray:
@@ -69,6 +135,71 @@ def usage() -> str:
     return get_api_usage()
 
 
+def usage_numbers() -> dict:
+    """The server's usage reply as it is: daily and monthly tokens used and allowed."""
+    from tabpfn_client.client import ServiceClient
+    from tabpfn_client.config import get_access_token
+
+    return ServiceClient.get_api_usage(get_access_token())
+
+
+# Never written to the log: results, links that carry their own access, and anything secret.
+_PRIVATE = re.compile(r"prediction|proba|url|token$|access|secret|password|authorization|header|email|classes", re.I)
+
+
+def _clean(v):
+    if isinstance(v, dict):
+        return {k: ("<left out>" if _PRIVATE.search(k) else _clean(x)) for k, x in v.items()}
+    return [_clean(x) for x in v[:20]] if isinstance(v, list) else v
+
+
+@contextlib.contextmanager
+def log_replies(path: Path):
+    """Append every JSON reply from the server to `path`, with fields the client itself ignores."""
+    from tabpfn_client.client import ServiceClient
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def hook(r):
+        if "json" not in r.headers.get("content-type", ""):
+            return
+        r.read()
+        with contextlib.suppress(ValueError):
+            line = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "endpoint": r.request.url.path,
+                    "status": r.status_code, "reply": _clean(r.json())}  # fmt: skip
+            with open(path, "a") as f:
+                f.write(json.dumps(line) + "\n")
+
+    hooks = ServiceClient.httpx_client.event_hooks
+    ServiceClient.httpx_client.event_hooks = hooks | {"response": [*hooks["response"], hook]}
+    try:
+        yield
+    finally:
+        ServiceClient.httpx_client.event_hooks = hooks
+
+
+def reported_rows(path: Path) -> list[tuple[str, str, float]]:
+    """Every number in the logged fit and predict replies whose name is about training rows or samples.
+
+    Limits, cost estimates (which repeat our own input) and test-row counts are not evidence, so
+    they are skipped."""
+    out = []
+
+    def walk(endpoint, name, v):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                walk(endpoint, f"{name}.{k}" if name else k, x)
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            if re.search(r"row|sampl|context|n_train", name, re.I) and not re.search(r"test|limit|max_|_s$", name, re.I):
+                out.append((endpoint, name, v))
+
+    for line in path.read_text().splitlines() if path.exists() else []:
+        d = json.loads(line)
+        if not re.search(r"settings|estimate|usage", d["endpoint"]):
+            walk(d["endpoint"], "", d["reply"])
+    return list(dict.fromkeys(out))
+
+
 def _wait(poll, what: str):
     """Keep waiting through client-side timeouts: the server job carries on regardless."""
     while True:
@@ -90,8 +221,12 @@ def fit_predict(
     max_tokens: int,
     fit_args: dict | None = None,
     model_args: dict | None = None,
+    before_predict=None,
 ) -> tuple[np.ndarray, dict]:
-    """Scores for `x_test` (probability of class 1, or the predicted mean) and a run record."""
+    """Scores for `x_test` (probability of class 1, or the predicted mean) and a run record.
+
+    Standard fits are free; tokens are charged at the prediction. `before_predict(model)` is called
+    between the two and can raise to stop before anything is charged."""
     from tabpfn_client import TabPFNClassifier, TabPFNRegressor, __version__
 
     cls = TabPFNClassifier if task == "classification" else TabPFNRegressor
@@ -129,6 +264,8 @@ def fit_predict(
             if pending.exists():
                 model, resumed = cls.load_model(pending), True
             else:
+                if before_predict:
+                    before_predict(model)
                 part = x_test.iloc[start : start + per_request]
                 model.submit_predict(part, **({"output_type": "probas"} if task == "classification" else {}))
                 model.save_model(pending)
@@ -159,6 +296,7 @@ def fit_predict(
         # Row subsampling the server says it applied. The client drops nulls, so None means "none set".
         # This is the server's own statement, not independent proof that every row was used.
         "server_subsample_samples": (settings.get("inference_config") or {}).get("SUBSAMPLE_SAMPLES"),
+        "server_fit_id": str(getattr(model, "model_id_", "")) or None,
         "server_meta": {k: v for k, v in meta.items() if k != "classes"},
     }
     for f in leftovers:
