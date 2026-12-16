@@ -92,3 +92,19 @@ RMSE on the whole test pool by training rows, mean of three seeds (lowest to hig
 | all applications | 90.2 bp (90.0 bp–90.3 bp) | 83.6 bp (83.5 bp–83.6 bp) | 78.1 bp (78.0 bp–78.1 bp) | 74.2 bp (74.2 bp–74.2 bp) | 73.1 bp (72.9 bp–73.2 bp) |
 | small lenders | 110.8 bp (110.5 bp–111.1 bp) | 102.9 bp (102.5 bp–103.2 bp) | 93.0 bp (92.7 bp–93.3 bp) | 84.9 bp (84.6 bp–85.0 bp) | 82.5 bp (82.1 bp–82.8 bp) |
 | small counties | 95.5 bp (95.3 bp–95.6 bp) | 87.6 bp (87.4 bp–88.1 bp) | 81.4 bp (81.2 bp–81.5 bp) | 76.8 bp (76.6 bp–76.9 bp) | 75.5 bp (75.4 bp–75.7 bp) |
+
+# Recorded findings: TabPFN-4 on HMDA denial, full size against 1M rows
+
+One fit per size, seed 0, on the same 100,000 test applications as LightGBM with seed 0. Intervals are 95% bootstrap intervals over test applications. They do not cover how much a result moves with the seed. `hmda_tabpfn_vs_lightgbm.csv`, metric `ap`.
+
+| AP | Model | 1M rows | Full size | Gain from 1M to full |
+|---|---|---|---|---|
+| All applications | TabPFN-4 | 0.860 | 0.869 | +0.009 (95% CI +0.008 to +0.010) |
+| All applications | LightGBM | 0.836 | 0.856 | +0.020 (95% CI +0.019 to +0.021) |
+| Small lenders | TabPFN-4 | 0.730 | 0.769 | +0.039 (95% CI +0.031 to +0.047) |
+| Small lenders | LightGBM | 0.644 | 0.700 | +0.056 (95% CI +0.046 to +0.064) |
+
+- All applications, TabPFN-4 minus LightGBM: at 1M +0.024 (95% CI +0.023 to +0.026), at full size +0.014 (95% CI +0.012 to +0.015). TabPFN-4 at 1M rows minus LightGBM at full size: +0.004 (95% CI +0.003 to +0.006). Difference between the two gains: −0.011 (95% CI −0.012 to −0.010).
+- Small lenders, TabPFN-4 minus LightGBM: at 1M +0.086 (95% CI +0.074 to +0.098), at full size +0.069 (95% CI +0.059 to +0.079). TabPFN-4 at 1M rows minus LightGBM at full size: +0.030 (95% CI +0.021 to +0.039). Difference between the two gains: −0.017 (95% CI −0.027 to −0.007).
+- The server does not report how many training rows it used (`rows_check`: not reported). Its settings for the run list no row subsampling. The full-size prediction took 712 s of server time against 74 s at 1M rows (9.6 times), for 7.0 times the rows; preparing the training rows took 181 s against 26 s. That fits with more rows being used, but it is not proof that every row was. `runs.csv`.
+- LightGBM runs with fixed settings and was not tuned further, so its gap to TabPFN-4 could shrink with tuning.

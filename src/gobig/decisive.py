@@ -204,6 +204,7 @@ def compare(reps: int = 2000) -> pd.DataFrame:
                     out[seg, name, m, "gain"] = v[m, "full"] - v[m, "1M"]
                 for q in ("1M", "full", "gain"):
                     out[seg, name, "tabpfn-v4 minus lightgbm", q] = out[seg, name, "tabpfn-v4", q] - out[seg, name, "lightgbm", q]
+                out[seg, name, "tabpfn-v4 minus lightgbm", "1M against full"] = v["tabpfn-v4", "1M"] - v["lightgbm", "full"]
         return out
 
     point, rng = values(np.ones(len(y))), np.random.default_rng(0)

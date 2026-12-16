@@ -8,6 +8,8 @@ measurable only when its 95% interval excludes zero.
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 
 from . import config
@@ -214,6 +216,54 @@ def hmda_section() -> list[str]:
     return lines
 
 
+def tabpfn_section() -> list[str]:
+    """HMDA denial, TabPFN-4 at full size against 1M rows, next to LightGBM. One seed per fit."""
+    r = config.RESULTS
+    t = pd.read_csv(r / "hmda_tabpfn_vs_lightgbm.csv")
+    runs = pd.read_csv(r / "runs.csv", low_memory=False)
+    runs = runs[(runs.dataset == "hmda_denial") & (runs.model == "tabpfn-v4") & (runs.seed == 0)].set_index("is_full")
+    full, small = runs.loc[True], runs.loc[False]
+    sec = "server_time.fit.train_set_transform_s"
+    pred = {k: json.loads((r / "runs" / f"{v.run_id}.json").read_text())["server_time"]["predict"][0]["predict_s"]
+            for k, v in (("full", full), ("1M", small))}  # fmt: skip
+
+    def get(seg, model, q, metric="ap"):
+        return _row(t, rows=seg, metric=metric, model=model, quantity=q)
+
+    def ci(x):
+        return f"{_signed(x.value, _ap)} (95% CI {_signed(x.lo, _ap)} to {_signed(x.hi, _ap)})"
+
+    lines = [
+        "# Recorded findings: TabPFN-4 on HMDA denial, full size against 1M rows",
+        "",
+        f"One fit per size, seed 0, on the same {_n(t.test_rows.iloc[0])} test applications as LightGBM with seed 0. Intervals "
+        "are 95% bootstrap intervals over test applications. They do not cover how much a result moves with the seed. "
+        "`hmda_tabpfn_vs_lightgbm.csv`, metric `ap`.",
+        "",
+        "| AP | Model | 1M rows | Full size | Gain from 1M to full |",
+        "|---|---|---|---|---|",
+    ]
+    for seg, label in (("all", "All applications"), ("small_lender", "Small lenders")):
+        for m, name in (("tabpfn-v4", "TabPFN-4"), ("lightgbm", "LightGBM")):
+            lines.append(f"| {label} | {name} | {get(seg, m, '1M').value:.3f} | {get(seg, m, 'full').value:.3f} | {ci(get(seg, m, 'gain'))} |")
+    lines.append("")
+    for seg, label in (("all", "All applications"), ("small_lender", "Small lenders")):
+        d = "tabpfn-v4 minus lightgbm"
+        lines.append(f"- {label}, TabPFN-4 minus LightGBM: at 1M {ci(get(seg, d, '1M'))}, at full size {ci(get(seg, d, 'full'))}. "
+                     f"TabPFN-4 at 1M rows minus LightGBM at full size: {ci(get(seg, d, '1M against full'))}. "
+                     f"Difference between the two gains: {ci(get(seg, d, 'gain'))}.")  # fmt: skip
+    lines += [
+        f"- The server does not report how many training rows it used (`rows_check`: {full.rows_check}). Its settings for the "
+        f"run list no row subsampling. The full-size prediction took {pred['full']:.0f} s of server time against "
+        f"{pred['1M']:.0f} s at 1M rows ({pred['full'] / pred['1M']:.1f} times), for {full.n_train / small.n_train:.1f} times the rows; "
+        f"preparing the training rows took {full[sec]:.0f} s against {small[sec]:.0f} s. That fits with more rows being "
+        "used, but it is not proof that every row was. `runs.csv`.",
+        "- LightGBM runs with fixed settings and was not tuned further, so its gap to TabPFN-4 could shrink with tuning.",
+        "",
+    ]
+    return lines
+
+
 def build() -> str:
     r = config.RESULTS
     gain = pd.read_csv(r / "samld_lightgbm_gain.csv")
@@ -294,6 +344,8 @@ def build() -> str:
         lines.append(f"| {label} | " + " | ".join(cells) + " |")
     if (r / "hmda_curve.csv").exists():
         lines += [""] + hmda_section()
+    if (r / "hmda_tabpfn_vs_lightgbm.csv").exists():
+        lines += tabpfn_section()
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
