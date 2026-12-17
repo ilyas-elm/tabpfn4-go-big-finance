@@ -2,12 +2,14 @@
 
 A family applies for a mortgage. Will the lender say no?
 
-**Shown 7 million example decisions instead of 1 million, TabPFN-4 got better at answering that, most of all for applicants at small lenders. Of the tenth of small-lender applications it was most sure would be denied, 84 in 100 really had been, up from 79.**
+**Even with 1 million example applications, TabPFN-4 ranks applications by their risk of denial better than LightGBM, a widely used standard method, does with all 7 million. The gap is biggest for applicants at small lenders.**
+
+On a score where 1.0 is perfect, that is 0.730 against 0.700 at small lenders, and a narrow 0.860 against 0.856 across all applicants.
 
 ![Two line charts of average precision against training rows. TabPFN-4 is above LightGBM at 1 million and at 7 million rows, with a much wider gap for applicants at small lenders.](plots/hmda_denial_ap.png)
 
-- **TabPFN-4 beat LightGBM, a widely used standard method, at both sizes we tested.** Even with 1 million rows it ranked applications better than LightGBM did with all 7 million.
-- **Small lenders are where it matters.** TabPFN-4's lead is largest there, and so is its gain from seeing more rows.
+- **TabPFN-4 beat LightGBM at both sizes we tested,** and by most at small lenders.
+- **More rows still help TabPFN-4.** With all 7 million, its score rises to 0.769 at small lenders and 0.869 across all applicants.
 - **Three cautions.** LightGBM gains *more* from the extra rows than TabPFN-4 does. TabPFN-4 was run only once per size. LightGBM was not tuned further, and tuning could narrow the gap.
 
 The mortgage data is real and public, but its labels are lenders' decisions. They don't say whether a borrower would have repaid, or whether a decision was fair.
@@ -18,7 +20,7 @@ The mortgage data is real and public, but its labels are lenders' decisions. The
 make report
 ```
 
-This rebuilds the comparison, the findings and the plot from the saved results in this repo. It needs Python 3.10 or newer, but no data download, no API token and no tokens spent. On a Mac, LightGBM also needs `brew install libomp`. To start again from the raw data, see the [appendix](APPENDIX.md#rerunning-everything).
+This rebuilds the comparison, the findings and the plots from the saved results in this repo. It needs Python 3.10 or newer, but no data download, no API token and no tokens spent. On a Mac, LightGBM also needs `brew install libomp`. To start again from the raw data, see the [appendix](APPENDIX.md#rerunning-everything).
 
 ## The result in everyday terms
 
@@ -38,7 +40,9 @@ All four columns are scored on the same 100,000 applications, held back from eve
 | Yes/no calls right, out of 100 | 88.2 | 89.1 | 89.2 | **89.6** |
 | Ranking score (AP) | 0.836 | 0.856 | 0.860 | **0.869** |
 
-"Most sure about" means the 10% of applications the model rates most likely to be denied. For scale, always answering "approved" would be right 85.3 times out of 100 at small lenders and 75.0 times overall.
+"Most sure about" means the 10% of applications the model rates most likely to be denied. At small lenders, 84 in 100 of those had really been denied when TabPFN-4 saw all 7 million rows, up from 79 with 1 million. **We picked this figure after the runs, because it is the easiest to picture.** The ranking score is the measure we fixed before any TabPFN-4 result.
+
+For scale, always answering "approved" would be right 85.3 times out of 100 at small lenders and 75.0 times overall.
 
 Every step from 1 million to 7 million rows in these tables is larger than the uncertainty from the choice of test applications. The ranges are in the [appendix](APPENDIX.md#results-with-ranges).
 
@@ -58,8 +62,20 @@ That may be why small lenders gain most. A lender with 700 examples in the full 
 
 - **Overall yes/no calls.** Going from 1 million to 7 million rows gave TabPFN-4 only 0.4 more right answers per 100. On this measure, TabPFN-4 with 1 million rows and LightGBM with 7 million are too close to separate.
 - **TabPFN-4's edge shrinks as rows are added.** LightGBM starts lower and catches up part of the way. With small lenders, the lead in ranking score goes from 0.086 at 1 million rows to 0.069 at 7 million.
-- **Spotting money laundering, with LightGBM.** On SAML-D, a *synthetic* set of bank transfers, LightGBM improved up to about 3 million rows and then stopped: its ranking score was 0.813 with 3 million and 0.814 with all 7.9 million. From 1 million rows to all of them, the checking needed to catch 90% of the laundering fell from 4,367 to 3,520 transfers. Most of that saving comes from cases that a quirk of the simulator makes easier; on the other cases it is too small to measure. We have not run TabPFN-4 on this data.
+- **Spotting money laundering, with LightGBM.** Past about 3 million example transfers, more rows brought no measurable gain. The next section has the details.
 - **Cost.** Each TabPFN-4 run was charged 2,416,084 API tokens. LightGBM trained on all 7 million rows on a laptop in under 20 minutes.
+
+## What the model can see matters too
+
+A bank's analyst can only check a tiny fraction of millions of transfers. Which ones come first? We tried this on SAML-D, a *computer-generated* set of 9.5 million transfers, giving LightGBM three different views of the same data. We have not run TabPFN-4 on it.
+
+![Line chart of average precision against training rows for three views. With both accounts' history LightGBM is near perfect at every size. With the sending bank's view it rises from 0.44 to 0.81 and levels off at about 3 million rows. With the transfer alone it stays at 0.10 or below.](plots/samld_views_ap.png)
+
+- **Both accounts' history:** near perfect with only 100,000 rows, so more rows have nothing to add. That is the simulator's doing. In the test period, every first-ever transfer between two accounts that were both already active was laundering. That one rule catches 69% of the cases, and real laundering would not be so tidy.
+- **What the sending bank sees:** here more rows help, up to a point. The score was 0.757 with 1 million rows, 0.813 with 3 million and 0.814 with all 7.9 million. This is our main setup, because a real bank sees only its own customer's side. We chose it after finding the shortcut.
+- **The transfer alone:** amount, time and type say too little. The score stays at 0.10 or below.
+
+With the sending bank's view, going from 1 million rows to all of them cut the checking needed to catch 90% of the laundering from 4,367 to 3,520 transfers. Most of that saving comes from the cases the shortcut makes easier. On the other cases it is too small to measure.
 
 ## What this does not show
 

@@ -120,10 +120,17 @@ def test_download_unzips_and_records_the_source(tmp_path, monkeypatch):
         z.writestr("2023_public_lar_csv.csv", "lei,action_taken\nA,1\n")
     monkeypatch.setattr(urllib.request, "urlopen", lambda req: io.BytesIO(buf.getvalue()))
     monkeypatch.setattr(config, "RESULTS", tmp_path / "results")
+    with pytest.raises(SystemExit, match="No download address"):
+        monkeypatch.setattr(hmda, "RELEASE_URL", "")
+        hmda.download(tmp_path / "raw")
+    monkeypatch.setattr(hmda, "RELEASE_URL", "https://example.test/file.zip")
     csv = hmda.download(tmp_path / "raw")
     assert csv.read_text() == "lei,action_taken\nA,1\n" and not (tmp_path / "raw" / "2023_public_lar_csv.part").exists()
     first = hmda.source_record(csv)
     assert first.bytes.iloc[0] == csv.stat().st_size and len(first.sha256.iloc[0]) == 64
+    assert hmda.source_record(csv).equals(first)
+    kept = (tmp_path / "results" / "hmda_source.csv").read_text()
     csv.write_text("changed\n")
-    hmda.source_record(csv)
-    assert (tmp_path / "results" / "hmda_source_new.csv").exists()
+    with pytest.raises(SystemExit, match="not the file these results were built from"):
+        hmda.source_record(csv)
+    assert (tmp_path / "results" / "hmda_source.csv").read_text() == kept

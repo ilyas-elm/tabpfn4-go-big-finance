@@ -57,8 +57,14 @@ def test_every_gain_in_the_tables_is_measurable(cmp):
 
 def test_headline_claims(docs, cmp, runs):
     text, v = docs["README.md"], cmp.value
+    s, a = ({(m, q): v[seg, "ap", m, q] for m in (V4, LG) for q in SIZES} for seg in ("small_lender", "all"))
+    assert (f"{s[V4, '1M']:.3f} against {s[LG, 'full']:.3f} at small lenders, and a narrow {a[V4, '1M']:.3f} against "
+            f"{a[LG, 'full']:.3f} across all applicants") in text  # fmt: skip
+    assert f"rises to {s[V4, 'full']:.3f} at small lenders and {a[V4, 'full']:.3f} across all applicants" in text
+    assert cmp.lo["small_lender", "ap", DIFF, "1M against full"] > cmp.hi["all", "ap", DIFF, "1M against full"]
     at = {q: 100 * v["small_lender", "precision@0.1", V4, q] for q in SIZES}
-    assert f"{at['full']:.0f} in 100 really had been, up from {at['1M']:.0f}." in text
+    assert (f"At small lenders, {at['full']:.0f} in 100 of those had really been denied when TabPFN-4 saw all 7 million rows, "
+            f"up from {at['1M']:.0f} with 1 million. We picked this figure after the runs") in text  # fmt: skip
     for seg in ("all", "small_lender"):
         for q in ("1M", "full", "1M against full"):
             assert cmp.lo[seg, "ap", DIFF, q] > 0  # TabPFN-4 ahead at both sizes, and at 1M against 7M
@@ -145,7 +151,10 @@ def test_copies(docs):
 def test_samld_and_rates(docs):
     g = pd.read_csv(R / "samld_lightgbm_gain.csv").query("feature_set == 'sender_view'").set_index(["from_rows", "metric"])
     ap, work = g.loc[(3_000_000, "ap")], g.loc[(1_000_000, "alerts_to_catch_0.9")]
-    assert f"{ap.a:.3f} with 3 million and {ap.b:.3f} with all 7.9 million" in docs["README.md"]
+    one = g.loc[(1_000_000, "ap")].a
+    assert f"{one:.3f} with 1 million rows, {ap.a:.3f} with 3 million and {ap.b:.3f} with all 7.9 million" in docs["README.md"]
+    rule = pd.read_csv(R / "samld_shortcut_rule.csv").query("period == 'test window'").iloc[0]
+    assert rule.precision == 1 and f"catches {100 * rule.share_of_laundering_caught:.0f}% of the cases" in docs["README.md"]
     assert f"from {work.a:,.0f} to {work.b:,.0f} transfers" in docs["README.md"]
     assert f"changes by {signed(ap['diff'])} (95% range {signed(ap.diff_lo)} to {signed(ap.diff_hi)})" in docs["APPENDIX.md"]
     k = pd.read_csv(R / "samld_leak_check.csv").query("rule == 'shortcut' and metric == 'alerts_to_catch_0.9'").set_index("cases")
@@ -156,6 +165,8 @@ def test_samld_and_rates(docs):
     c = pd.read_csv(R / "samld_curve.csv").set_index(["feature_set", "n_train"]).window_ap
     for label, f in (("Sending bank's view (main setup)", "sender_view"), ("Both accounts' history", "both_sides"), ("The transfer alone", "transaction")):
         assert f"| {label} | " + " | ".join(f"{c[f, n]:.3f}" for n in (1_000_000, 3_000_000, 7_946_031)) + " |" in docs["APPENDIX.md"]
+    assert f"rises from {c['sender_view', 100_000]:.2f} to {c['sender_view'].max():.2f}" in docs["README.md"]
+    assert c["both_sides"].min() > 0.98 and round(c["transaction"].max(), 2) == 0.10
     r = pd.read_csv(R / "hmda_curve.csv").query("task == 'rate'").set_index("n_train").pool_mae_bp / 100
     assert f"from {r[1_000_000]:.2f} to {r[4_791_256]:.2f} percentage points" in docs["APPENDIX.md"]
 

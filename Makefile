@@ -35,7 +35,7 @@ checks:          ## workload metric, leak check, 1M vs full intervals, test-set 
 findings:        ## results/findings.md, the recorded findings in words, from the CSV files (no data needed)
 	$(PY) -m gobig.checks curve
 	$(PY) -m gobig.findings
-hmda-data:       ## HMDA 2023: download the CFPB public file (625 MB) and build the table; CSV=path uses a local copy
+hmda-data:       ## HMDA 2023: download the exact file used here, check its fingerprint, build the table; CSV=path uses a local copy
 	$(PY) -m gobig.hmda $(if $(CSV),--csv $(CSV))
 	$(PY) -m gobig.shortcuts hmda
 hmda-lightgbm:   ## every LightGBM run for both HMDA tasks (a few hours on a laptop)

@@ -73,13 +73,16 @@ def table_path() -> Path:
     return config.DATA / "hmda" / "table.parquet"
 
 
-# The CFPB's public 2023 snapshot of the loan/application register (no login needed).
+# The original: the CFPB's public 2023 snapshot of the loan/application register. The CFPB has changed the
+# file behind this address since our copy of May 2024, so the rebuild downloads that exact copy from this
+# repo's releases instead. TODO before publishing: set RELEASE_URL.
+RELEASE_URL = ""
 SOURCE_URL = "https://files.ffiec.cfpb.gov/static-data/snapshot/2023/2023_public_lar_csv.zip"
 SOURCE_NAME = "2023_public_lar_csv.csv"
 
 
 def download(dest: Path) -> Path:
-    """Fetch and unzip the public file into dest/ (about 625 MB zipped, 4.3 GB unzipped)."""
+    """Fetch and unzip our copy of the public file into dest/ (4.3 GB unzipped)."""
     import shutil
     import urllib.request
     import zipfile
@@ -87,8 +90,10 @@ def download(dest: Path) -> Path:
     dest.mkdir(parents=True, exist_ok=True)
     zipped = dest / (SOURCE_NAME.removesuffix(".csv") + ".zip")
     if not zipped.exists():
-        print(f"downloading {SOURCE_URL}", flush=True)
-        req = urllib.request.Request(SOURCE_URL, headers={"User-Agent": "gobig-research-script"})
+        if not RELEASE_URL:
+            raise SystemExit("No download address is set yet. Use a local copy: python -m gobig.hmda --csv <file>")
+        print(f"downloading {RELEASE_URL}", flush=True)
+        req = urllib.request.Request(RELEASE_URL, headers={"User-Agent": "gobig-research-script"})
         with urllib.request.urlopen(req) as r, open(zipped.with_suffix(".part"), "wb") as f:
             shutil.copyfileobj(r, f, length=1 << 22)
         zipped.with_suffix(".part").rename(zipped)
@@ -100,8 +105,7 @@ def download(dest: Path) -> Path:
 
 
 def source_record(csv: Path) -> pd.DataFrame:
-    """Size and SHA-256 of the file the table was built from, saved to results/hmda_source.csv, so a
-    fresh download can be checked against the file these results came from."""
+    """Stop unless this is the exact file these results came from: size and SHA-256 in results/hmda_source.csv."""
     import hashlib
 
     h = hashlib.sha256()
@@ -113,11 +117,11 @@ def source_record(csv: Path) -> pd.DataFrame:
     f = config.RESULTS / "hmda_source.csv"
     if f.exists():
         old = pd.read_csv(f).iloc[0]
-        same = old.sha256 == df.sha256.iloc[0]
-        print(f"source file {'matches' if same else 'DIFFERS FROM'} the one these results were built from")
-        if not same:
-            df.to_csv(config.RESULTS / "hmda_source_new.csv", index=False)
-            return df
+        if old.sha256 != df.sha256.iloc[0]:
+            raise SystemExit(f"{csv} is not the file these results were built from. Expected SHA-256 {old.sha256}, "
+                             f"{old.bytes:,} bytes; got {df.sha256.iloc[0]}, {df.bytes.iloc[0]:,} bytes.")  # fmt: skip
+        print("source file matches the one these results were built from")
+        return df
     df.to_csv(f, index=False)
     return df
 

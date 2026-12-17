@@ -203,7 +203,7 @@ def export() -> None:
     out = out.assign(y=out.y.astype("int8"))[["y", "small_lender", "copy_in_training"]]
     if test_rows_path().exists() and not pd.read_parquet(test_rows_path()).equals(out):
         raise SystemExit("These test applications differ from the ones TabPFN-4 was scored on, so the saved TabPFN-4 scores don't fit "
-                         "them. The public HMDA file has probably changed: compare your file with results/hmda_source.csv.")  # fmt: skip
+                         "them. Rebuild the HMDA table with `make hmda-data`.")  # fmt: skip
     for n in (SMALL, ds.n_train):
         rid = lgbm.hmda_rid(TASK, n, SEED)
         runlog.save_scores(rid, np.load(lgbm.hmda_score_path(rid, "test"))[at])

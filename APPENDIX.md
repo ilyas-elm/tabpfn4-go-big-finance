@@ -58,7 +58,7 @@ AP depends on how common denials are, so AP levels should not be compared betwee
 
 ## Data: HMDA 2023
 
-- **Source:** the CFPB's public 2023 loan-level file. Size and SHA-256 of the copy used are in [results/hmda_source.csv](results/hmda_source.csv). The CFPB has since updated the file, so a new download may differ.
+- **Source:** the CFPB's public 2023 loan-level file. Size and SHA-256 of the copy used are in [results/hmda_source.csv](results/hmda_source.csv). The CFPB has since changed the file behind the same address, so `make hmda-data` downloads the exact copy used here from this repo's releases and stops if its fingerprint differs. The CFPB page remains the original source.
 - **Task:** denied against approved (originated, or approved but not accepted). Withdrawn, incomplete and purchased loans are excluded.
 - **Split:** random within 2023, because the public file has no application date. Training 6,996,607 rows, test pool 498,945, and a separate choice set of 499,769 used to pick metrics.
 - **Test set:** the same 100,000 rows of the pool for every model and size, with 24,984 denials. Small lenders: 11,001 rows, 1,614 denials.
@@ -83,7 +83,7 @@ Three seeds per size; the comparison with TabPFN-4 uses seed 0 for both. Fitting
 
 ## Choices made along the way
 
-- **AP was the main metric, and "yes/no calls right" the plain-language one, before any TabPFN-4 result.** The "84 in 100" figure in the README was picked afterwards, because it is the easiest to picture. Its 10% share was already set in the code. All four measures are in the README tables.
+- **AP was the main metric, and "yes/no calls right" the plain-language one, before any TabPFN-4 result.** The "84 in 100" figure was picked afterwards, because it is the easiest to picture; the README says so next to it. Its 10% share was already set in the code. All four measures are in the README tables.
 - **The test set is smaller than our own rule asked for.** The rule gave 200,000 rows. We fixed it at 100,000 before any TabPFN-4 result, so that two large runs fitted the API budget. LightGBM's small-lender gain was first checked to be measurable at that size: [results/hmda_100k_check.csv](results/hmda_100k_check.csv).
 - **LightGBM's learning rate and tree cap were raised** after early HMDA fits reached the cap without stopping. All HMDA fits were then rerun with the new settings.
 
@@ -121,11 +121,11 @@ Only LightGBM has been run. Its average error falls from 0.57 to 0.54 percentage
 |---|---|---|
 | `make report` | Rebuilds the comparison, findings and plot from saved results | Python 3.10+ |
 | `make test` | Runs the checks on small made-up data | Python 3.10+ |
-| `make hmda-data hmda-lightgbm hmda-checks` | Downloads HMDA (625 MB zipped, 4.3 GB unzipped) and refits LightGBM | several hours |
+| `make hmda-data hmda-lightgbm hmda-checks` | Downloads HMDA (4.3 GB unzipped) and refits LightGBM | several hours |
 | `make data shortcuts lightgbm checks` | The same for SAML-D | a Kaggle account and its API credentials (`KAGGLE_USERNAME` and `KAGGLE_KEY`, or `~/.kaggle/kaggle.json`) |
 | `make all` | All of the above except the tests | all of the above |
 
-Run `make setup` first for anything beyond the first two. The saved TabPFN-4 scores are reused, so none of these commands spends tokens. If the CFPB's file has changed, the rebuild stops with a message instead of matching the saved scores to different applications.
+Run `make setup` first for anything beyond the first two. The saved TabPFN-4 scores are reused, so none of these commands spends tokens. The HMDA step stops if the file is not the exact one used here, so saved scores are never matched to different applications.
 
 To repeat the TabPFN-4 runs themselves, build the HMDA data, delete the two `tabpfn-v4` files in `results/runs`, then run:
 

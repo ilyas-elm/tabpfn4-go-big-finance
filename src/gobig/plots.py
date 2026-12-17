@@ -1,4 +1,4 @@
-"""The main plot, from results/runs.csv and results/hmda_tabpfn_vs_lightgbm.csv. No data, no token."""
+"""The README plots, from the CSV files in results/. No data, no token."""
 
 from __future__ import annotations
 
@@ -92,5 +92,58 @@ def main_plot(path=None):
     return path
 
 
+VIEWS = (("both_sides", "Both accounts"), ("sender_view", "Sending bank"), ("transaction", "Transfer only"))
+
+
+def samld_plot(path=None):
+    """LightGBM on SAML-D: AP by training rows for three views of the same transfers."""
+    c = pd.read_csv(config.RESULTS / "samld_curve.csv")
+    c = c[c.model == "lightgbm"]
+    full = int(c.n_train.max())
+    plt.rcParams.update({"font.size": 11, "text.color": INK, "axes.labelcolor": SOFT, "xtick.color": SOFT, "ytick.color": SOFT})
+    fig, ax = plt.subplots(figsize=(10.4, 6.3), facecolor=SURFACE)
+    fig.subplots_adjust(left=0.07, right=0.665, top=0.80, bottom=0.19)
+    ax.set_facecolor(SURFACE)
+    ax.set_xscale("log")
+    ax.set_xlim(8e4, full * 1.12)
+    ax.set_ylim(0, 1.06)
+    ax.grid(axis="y", color=GRID, lw=1)
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.spines["bottom"].set_color(GRID)
+    ax.tick_params(length=0, pad=6)
+    ax.xaxis.set_major_locator(FixedLocator([1e5, 3e5, 1e6, 3e6, full]))
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.set_xticklabels(["100k", "300k", "1M", "3M", "7.9M"])
+    ax.set_xlabel("Example transfers given to the model (training rows)")
+    v = {}
+    for name, label in VIEWS:
+        g = c[c.feature_set == name].sort_values("n_train")
+        v[name] = g.set_index("n_train").window_ap
+        # LightGBM keeps its colour from the main plot for the main view; the two others are context.
+        color = COLOR["lightgbm"] if name == "sender_view" else "#8a8a8a"
+        ax.fill_between(g.n_train, g.window_ap_min, g.window_ap_max, color=color, alpha=0.18, lw=0)
+        ax.plot(g.n_train, g.window_ap, color=color, lw=2, marker="o", ms=9, mec=SURFACE, mew=1.5, zorder=3)
+        note = {"both_sides": "Near perfect: a quirk of the simulator\ngives most cases away.",
+                "sender_view": f"More rows help up to about 3M\n({v[name][10**6]:.2f} at 1M, {v[name][3 * 10**6]:.2f} at 3M),\nthen no measurable gain.",
+                "transaction": "Too little to go on,\nhowever many rows."}[name]  # fmt: skip
+        y = g.window_ap.iloc[-1]
+        ax.annotate(f"{label}: {y:.2f}", (full, y), xytext=(20, 18 if name == "transaction" else 0), textcoords="offset points",
+                    va="center", fontsize=11, fontweight="bold", annotation_clip=False)  # fmt: skip
+        ax.annotate(note, (full, y), xytext=(20, 7 if name == "transaction" else -11), textcoords="offset points", va="top", fontsize=10.5, color=SOFT,
+                    linespacing=1.4, annotation_clip=False)  # fmt: skip
+    fig.text(0.07, 0.935, "What the model can see decides whether more rows help", fontsize=17, fontweight="bold")
+    fig.text(0.07, 0.875, "How well LightGBM ranks bank transfers by their chance of being money laundering.\n"
+             "Each line gives the model a different view. Higher is better; 1.0 is perfect (average precision, AP).", fontsize=11.5, color=SOFT, va="center", linespacing=1.4)  # fmt: skip
+    fig.text(0.07, 0.03, "SAML-D, computer-generated data: 1,558,821 test transfers, 1,813 of them laundering. Lines are the mean of three "
+             "seeds,\nbands their range. Random guessing would score 0.001.", fontsize=9.5, color=SOFT, linespacing=1.5)  # fmt: skip
+    path = path or config.ROOT / "plots" / "samld_views_ap.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=160, facecolor=SURFACE, metadata={"Software": None})
+    plt.close(fig)
+    return path
+
+
 if __name__ == "__main__":
     print(main_plot())
+    print(samld_plot())
