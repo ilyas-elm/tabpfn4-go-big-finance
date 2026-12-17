@@ -31,6 +31,7 @@ def project(table, client, monkeypatch, tmp_path):  # noqa: F811
     monkeypatch.setattr(prices, "FULL_ROWS", prices.FULL_ROWS | full)
     monkeypatch.setattr(prices, "PLAN", [("2", "hmda_rate", "v4", 0, 0), ("2", "hmda_rate", "v4", 1000, 0), ("1", "hmda_denial", "v4", 100, 0)])
     monkeypatch.setattr(prices, "LAST_RUN_DAY", "2099-01-01")
+    monkeypatch.setattr(sweep, "tuning_running", lambda: False)
     monkeypatch.setattr(api, "usage_numbers", usage)
     monkeypatch.setattr(sweep, "price", lambda j: 1000)
     monkeypatch.setattr(sweep, "SMALL", 1000)
@@ -78,13 +79,21 @@ def test_queue_runs_the_plan_in_order_and_saves_what_is_needed(project, monkeypa
     assert {"rmse_bp", "small_lender"} <= set(r["metrics"]) and len(runlog.load_scores(ids[0])) == 150
 
 
-def test_takes_the_first_run_that_fits_and_reports_a_full_day(project, monkeypatch):
+def test_a_run_that_does_not_fit_waits_and_nothing_skips_ahead(project, monkeypatch):
     monkeypatch.setattr(sweep, "price", lambda j: 4_000 if j["task"] == "hmda_rate" else 1000)
     monkeypatch.setattr(api, "usage_numbers", lambda: usage(5_000_000 - 1500))
+    assert sweep.next_run("2099-01-01") == sweep.FULL_DAY and Fake.predicts == 0  # the cheap third run does not jump the queue
+    monkeypatch.setattr(api, "usage_numbers", lambda: usage())
     assert sweep.next_run("2099-01-01") == sweep.RAN
-    assert [runlog.exists(j["rid"]) for j in sweep.jobs()] == [False, False, True]
-    assert sweep.next_run("2099-01-01") == sweep.FULL_DAY and Fake.predicts == 1
+    assert [runlog.exists(j["rid"]) for j in sweep.jobs()] == [True, False, False]
     assert sweep.next_run("2000-01-01") == sweep.ALL_DONE  # nothing starts after the last day
+
+
+def test_no_paid_run_while_tuning_runs(project, monkeypatch):
+    monkeypatch.setattr(sweep, "tuning_running", lambda: True)
+    with pytest.raises(SystemExit, match="tuning is running. Nothing was sent"):
+        sweep.next_run("2099-01-01")
+    assert Fake.fits == 0
 
 
 def test_flat_pair_with_similar_server_times_stops_the_queue(project):

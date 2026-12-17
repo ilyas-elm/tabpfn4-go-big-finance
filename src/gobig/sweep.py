@@ -11,7 +11,8 @@ paying again. Finished runs are skipped. It pauses, with nothing more sent, when
 - the server says it used fewer training rows than were sent;
 - a run at 1M rows or more scores worse than LightGBM does with 100k rows;
 - full size gains nothing measurable over 1M rows and its prediction took about as long;
-- a run fails for any reason other than the network.
+- a run fails for any reason other than the network;
+- LightGBM tuning (gobig.tune) is running: it loads full-size data, and the laptop has 8 GB.
 
 After a pause it goes on once the file data/state/resume exists.
 """
@@ -232,24 +233,30 @@ def check_only() -> Path:
     return config.DATA / "state" / "check_only"
 
 
+def tuning_running() -> bool:
+    return subprocess.run(["pgrep", "-f", "gobig.tune"], capture_output=True).returncode == 0
+
+
 def utc_now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
 def next_run(last_day: str) -> int:
-    """One step of the queue: the first run of the plan that fits in what is left today."""
+    """One step of the queue: the next run of the plan, if it fits in what is left today. No run skips ahead."""
     last_day = min(last_day, prices.LAST_RUN_DAY)
     todo = [j for j in jobs() if not runlog.exists(j["rid"])]
     if not todo or f"{utc_now():%Y-%m-%d}" > last_day:
         print("ALL RUNS DONE" if not todo else f"LAST DAY PASSED ({last_day}); not run: " + ", ".join(j["rid"] for j in todo), flush=True)
         return ALL_DONE
+    if tuning_running():
+        raise SystemExit("WAIT: LightGBM tuning is running. Nothing was sent.")
     left = left_today()
     # A prediction submitted before a restart is paid for: collect it first, whatever is left today.
     j = next((j for j in todo if decisive.already_charged(j["rid"])), None)
     if j is None:
-        j = next((j for j in todo if price(j) <= left), None)
-        if j is None:
-            print(f"TODAY IS FULL: {left:,} tokens left, {len(todo)} runs to go", flush=True)
+        j = todo[0]
+        if price(j) > left:
+            print(f"TODAY IS FULL: {left:,} tokens left, next run costs {price(j):,}, {len(todo)} runs to go", flush=True)
             return FULL_DAY
     if why := reason_to_stop(j, run(j, price(j))):
         raise SystemExit(f"STOP: {why}. Nothing more was sent.")
