@@ -44,23 +44,22 @@
  "finished_utc": "2026-12-07T20:02:08+00:00",
  "where": "Darwin-arm64",
  "cpus": 8,
- "test_setting": "default",
- "n_test": 201813,
+ "n_test": 121813,
  "n_test_positives": 1813,
  "metrics": {
-  "ap": 0.9990693302545739,
+  "ap": 0.9991024295811016,
   "by_case": {
    "shortcut": {
     "cases": 1255,
-    "ap_part": 0.6922020537070168,
-    "ap_alone": 0.9999574108877652,
+    "ap_part": 0.6922072286329741,
+    "ap_alone": 0.9999678693087392,
     "alerts_to_catch_0.9": 1129.5,
     "recall@0.001": 0.9665338645418327
    },
    "other": {
     "cases": 558,
-    "ap_part": 0.30686727654755713,
-    "ap_alone": 0.9939455524500252,
+    "ap_part": 0.3068952009481275,
+    "ap_alone": 0.9940501353446236,
     "alerts_to_catch_0.9": 502.2,
     "recall@0.001": 0.6197508960573479
    }
@@ -93,7 +92,7 @@
    "Structuring": 0.9819121447028424
   },
   "recall@0.005": 1.0,
-  "precision@0.005": 0.23261169820011215,
+  "precision@0.005": 0.2326116982001166,
   "typology_recall_macro@0.005": 1.0,
   "typologies_mostly_caught@0.005": 17,
   "typology_recall@0.005": {
@@ -116,7 +115,7 @@
    "Structuring": 1.0
   },
   "recall@0.01": 1.0,
-  "precision@0.01": 0.11630584910006114,
+  "precision@0.01": 0.11630584910005466,
   "typology_recall_macro@0.01": 1.0,
   "typologies_mostly_caught@0.01": 17,
   "typology_recall@0.01": {

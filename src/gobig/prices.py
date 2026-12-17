@@ -17,29 +17,37 @@ from . import api, config
 
 COLS = 33  # the price does not depend on the number of columns
 SAMLD_POSITIVES = 1_813
-# SAML-D test set: every positive plus the sampled negatives. The 95% sampling error in AP at
-# 1M training rows, measured with LightGBM, is in results/samld_test_size.csv.
-SAMLD_TEST_OPTIONS = {"default": 200_000, "fallback": 120_000}
 # Training rows at full size, and test rows, per task. HMDA test rows come from its size check.
 FULL_ROWS = {"samld": 7_946_031, "hmda_denial": 6_996_607, "hmda_rate": 4_791_256}
-TEST_ROWS = {"samld": SAMLD_POSITIVES + SAMLD_TEST_OPTIONS["default"], "hmda_denial": config.HMDA_TEST_ROWS["denial"], "hmda_rate": config.HMDA_TEST_ROWS["rate"]}
+TEST_ROWS = {"samld": SAMLD_POSITIVES + config.SAMLD_TEST_NEGATIVES, "hmda_denial": config.HMDA_TEST_ROWS["denial"], "hmda_rate": config.HMDA_TEST_ROWS["rate"]}
 
-# (step, task, model, training rows, seeds), in the order agreed for spending; 0 means full size.
+DENIAL, RATE, SAMLD = "hmda_denial", "hmda_rate", "samld"
+SMALL_SIZES = (100_000, 300_000)
+# (step, task, model, training rows, seed), in order of priority; 0 means full size. HMDA denial with
+# TabPFN-4 at full size and at 1M rows, seed 0, was run on 2026-12-14. Each day takes the first runs in
+# this list that still fit. The extra HMDA seed starts with 1M rows, not full size: there the seed also
+# changes which rows are used, and that run carries the headline.
 PLAN = [
-    ("A. SAML-D 1M vs full", "samld", "v4", 1_000_000, 1),
-    ("A. SAML-D 1M vs full", "samld", "v4", 0, 1),
-    ("B. rest of SAML-D", "samld", "v4", 3_000_000, 1),
-    ("B. rest of SAML-D", "samld", "v4", 1_000_000, 2),
-    ("B. rest of SAML-D", "samld", "v4", 100_000, 3),
-    ("B. rest of SAML-D", "samld", "v4", 300_000, 3),
-    ("B. rest of SAML-D", "samld", "v3.5", 100_000, 1),
-    ("B. rest of SAML-D", "samld", "v3.5", 300_000, 1),
-    ("B. rest of SAML-D", "samld", "v3.5", 1_000_000, 1),
-    *[("C. HMDA 1M vs full", t, "v4", n, 1) for t in ("hmda_denial", "hmda_rate") for n in (1_000_000, 0)],
-    *[("D. rest of HMDA", t, m, n, 1) for t in ("hmda_denial", "hmda_rate")
-      for m, n in (("v4", 3_000_000), ("v4", 300_000), ("v4", 100_000), ("v3.5", 1_000_000), ("v3.5", 300_000),
-                   ("v3.5", 100_000))],
+    ("1. TabPFN-3.5 on denial", DENIAL, "v3.5", 1_000_000, 0),
+    ("2. Interest rate, full vs 1M", RATE, "v4", 0, 0),
+    ("2. Interest rate, full vs 1M", RATE, "v4", 1_000_000, 0),
+    ("3. SAML-D, full vs 1M", SAMLD, "v4", 0, 0),
+    ("3. SAML-D, full vs 1M", SAMLD, "v4", 1_000_000, 0),
+    ("4. HMDA curves", DENIAL, "v4", 3_000_000, 0),
+    ("4. HMDA curves", RATE, "v4", 3_000_000, 0),
+    ("5. SAML-D curve", SAMLD, "v4", 3_000_000, 0),
+    ("4. HMDA curves", RATE, "v3.5", 1_000_000, 0),
+    *[("4. HMDA curves", t, m, n, 0) for m in ("v4", "v3.5") for t in (DENIAL, RATE) for n in SMALL_SIZES],
+    ("5. SAML-D curve", SAMLD, "v4", 100_000, 0),
+    ("5. SAML-D curve", SAMLD, "v4", 300_000, 0),
+    ("5. SAML-D curve", SAMLD, "v3.5", 100_000, 0),
+    ("5. SAML-D curve", SAMLD, "v3.5", 1_000_000, 0),
+    ("6. Extra seeds", DENIAL, "v4", 1_000_000, 1),
+    ("5. SAML-D curve", SAMLD, "v3.5", 300_000, 0),  # only where it fits: it must not push out the run above
+    ("6. Extra seeds", DENIAL, "v4", 0, 1),
+    ("6. Extra seeds", SAMLD, "v4", 1_000_000, 1),
 ]  # fmt: skip
+DAILY_TOKENS = 5_000_000
 COST_TRAIN = (100_000, 300_000, 1_000_000, 3_000_000, FULL_ROWS["samld"])
 COST_TEST = (10_000, 100_000, 300_000, 1_000_000)
 
@@ -69,19 +77,37 @@ def quote_plan(test_rows: dict | None = None, quote=None) -> pd.DataFrame:
     quote = quote or (lambda m, n, k: api.quote(m, n, k, COLS))
     test_rows = TEST_ROWS | (test_rows or {})
     rows, seen = [], {}  # ask once per shape
-    for step, task, model, n, seeds in PLAN:
+    for step, task, model, n, seed in PLAN:
         key = model, n or FULL_ROWS[task], test_rows[task]
         each = seen[key] = seen[key] if key in seen else quote(*key)
         rows.append({"step": step, "task": task, "model": model, "train_rows": key[1], "test_rows": key[2],
-                     "fits": seeds, "tokens_each": each, "tokens": each * seeds})  # fmt: skip
+                     "seed": seed, "tokens": each})  # fmt: skip
     df = pd.DataFrame(rows)
     df["running_total"] = df.tokens.cumsum()
     return df
 
 
 def by_step(q: pd.DataFrame) -> pd.DataFrame:
-    s = q.groupby("step", sort=False).agg(fits=("fits", "sum"), tokens=("tokens", "sum"))
+    s = q.groupby("step", sort=False).agg(fits=("tokens", "size"), tokens=("tokens", "sum"))
     return s.assign(running_total=s.tokens.cumsum())
+
+
+def schedule(q: pd.DataFrame, daily: int = DAILY_TOKENS) -> pd.DataFrame:
+    """The UTC day each run lands on: every day takes the first runs of the plan that still fit.
+
+    The server charged 0.5% more than the offline rule for HMDA's 41 columns, so HMDA gets a margin."""
+    cost = q.tokens * np.where(q.task == SAMLD, 1.0, 1.006)
+    if cost.max() > daily:
+        raise ValueError("a run costs more than a whole day's tokens")
+    left, day, days = list(q.index), 0, {}
+    while left:
+        day, room = day + 1, daily
+        for i in list(left):
+            if cost[i] <= room:
+                room -= cost[i]
+                days[i] = day
+                left.remove(i)
+    return q.assign(day=pd.Series(days)).sort_values("day", kind="stable").drop(columns="running_total")
 
 
 def cost_grid() -> pd.DataFrame:
@@ -98,14 +124,13 @@ def cost_grid() -> pd.DataFrame:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--samld-test", choices=sorted(SAMLD_TEST_OPTIONS), default="default")
     p.add_argument("--local", action="store_true", help="price with the fitted rule: no token, no server")
     a = p.parse_args()
     if not a.local:
         api.load_token()
         print(api.usage())
-    q = quote_plan({"samld": SAMLD_POSITIVES + SAMLD_TEST_OPTIONS[a.samld_test]}, local_quote if a.local else None)
-    print(q.to_string(index=False), "\n")
+    q = quote_plan(None, local_quote if a.local else None)
+    print(schedule(q).to_string(index=False), "\n")
     print(by_step(q).to_string())
 
 

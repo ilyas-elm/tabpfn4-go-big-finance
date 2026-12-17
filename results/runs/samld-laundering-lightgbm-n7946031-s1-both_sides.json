@@ -44,11 +44,10 @@
  "finished_utc": "2026-12-07T20:07:27+00:00",
  "where": "Darwin-arm64",
  "cpus": 8,
- "test_setting": "default",
- "n_test": 201813,
+ "n_test": 121813,
  "n_test_positives": 1813,
  "metrics": {
-  "ap": 0.9999976416711287,
+  "ap": 1.0,
   "by_case": {
    "shortcut": {
     "cases": 1255,
@@ -59,8 +58,8 @@
    },
    "other": {
     "cases": 558,
-    "ap_part": 0.30777480659115075,
-    "ap_alone": 0.9999753410154009,
+    "ap_part": 0.30777716492002205,
+    "ap_alone": 1.0,
     "alerts_to_catch_0.9": 502.2,
     "recall@0.001": 0.6125824372759859
    }
@@ -93,7 +92,7 @@
    "Structuring": 0.9896640826873385
   },
   "recall@0.005": 1.0,
-  "precision@0.005": 0.23261169820011218,
+  "precision@0.005": 0.23261169820011662,
   "typology_recall_macro@0.005": 1.0,
   "typologies_mostly_caught@0.005": 17,
   "typology_recall@0.005": {
@@ -116,7 +115,7 @@
    "Structuring": 1.0
   },
   "recall@0.01": 1.0,
-  "precision@0.01": 0.11630584910006116,
+  "precision@0.01": 0.11630584910005465,
   "typology_recall_macro@0.01": 1.0,
   "typologies_mostly_caught@0.01": 17,
   "typology_recall@0.01": {

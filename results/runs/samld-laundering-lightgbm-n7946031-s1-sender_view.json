@@ -44,34 +44,33 @@
  "finished_utc": "2026-12-07T19:32:57+00:00",
  "where": "Darwin-arm64",
  "cpus": 8,
- "test_setting": "default",
- "n_test": 201813,
+ "n_test": 121813,
  "n_test_positives": 1813,
  "metrics": {
-  "ap": 0.7904850410713992,
+  "ap": 0.794588199298143,
   "by_case": {
    "shortcut": {
     "cases": 1255,
-    "ap_part": 0.5141589090991341,
-    "ap_alone": 0.6618962085944574,
-    "alerts_to_catch_0.9": 3379.3765600000293,
-    "recall@0.001": 0.5713147410358566
+    "ap_part": 0.5177937509578316,
+    "ap_alone": 0.6663864696730322,
+    "alerts_to_catch_0.9": 3218.4857333333466,
+    "recall@0.001": 0.5709514475431615
    },
    "other": {
     "cases": 558,
-    "ap_part": 0.27632613197226497,
-    "ap_alone": 0.8488116398226374,
-    "alerts_to_catch_0.9": 1685.5260799999971,
+    "ap_part": 0.2767944483403112,
+    "ap_alone": 0.849980497277174,
+    "alerts_to_catch_0.9": 1605.0806666666645,
     "recall@0.001": 0.8351254480286738
    }
   },
-  "alerts_to_catch_0.5": 1054.4157599999996,
-  "alerts_to_catch_0.8": 2392.389840000005,
-  "alerts_to_catch_0.9": 3710.305680000035,
-  "alerts_to_catch_0.95": 5723.8605599999955,
-  "recall@0.001": 0.6525096525096525,
-  "precision@0.001": 0.7589068918111823,
-  "typology_recall_macro@0.001": 0.6019305689654129,
+  "alerts_to_catch_0.5": 1036.2506666666663,
+  "alerts_to_catch_0.8": 2319.729466666668,
+  "alerts_to_catch_0.9": 3577.9600000000173,
+  "alerts_to_catch_0.95": 5627.845066666714,
+  "recall@0.001": 0.6522581724581731,
+  "precision@0.001": 0.758614405801992,
+  "typology_recall_macro@0.001": 0.6018612676531568,
   "typologies_mostly_caught@0.001": 13,
   "typology_recall@0.001": {
    "Behavioural_Change_1": 1.0,
@@ -90,11 +89,11 @@
    "Single_large": 0.2857142857142857,
    "Smurfing": 1.0,
    "Stacked Bipartite": 0.572463768115942,
-   "Structuring": 0.5064599483204134
+   "Structuring": 0.5052818260120613
   },
-  "recall@0.005": 0.9680088251516823,
-  "precision@0.005": 0.2251701766912281,
-  "typology_recall_macro@0.005": 0.963746152667085,
+  "recall@0.005": 0.9685603971318257,
+  "precision@0.005": 0.22529847878621315,
+  "typology_recall_macro@0.005": 0.9641724101265905,
   "typologies_mostly_caught@0.005": 17,
   "typology_recall@0.005": {
    "Behavioural_Change_1": 1.0,
@@ -112,11 +111,11 @@
    "Scatter-Gather": 0.86,
    "Single_large": 0.9428571428571428,
    "Smurfing": 1.0,
-   "Stacked Bipartite": 0.9202898550724637,
+   "Stacked Bipartite": 0.927536231884058,
    "Structuring": 0.958656330749354
   },
   "recall@0.01": 0.9889685603971319,
-  "precision@0.01": 0.11502282815025346,
+  "precision@0.01": 0.11502282815024707,
   "typology_recall_macro@0.01": 0.9822072853574957,
   "typologies_mostly_caught@0.01": 17,
   "typology_recall@0.01": {

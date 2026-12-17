@@ -35,7 +35,7 @@ def run_samld(features: Path, version: str, sizes, seeds, *, columns: str, max_t
             runlog.save(rid, {
                 "dataset": "samld", "period": ds.period, "task": "laundering", "model": f"tabpfn-{version}",
                 "feature_set": columns, "n_train": rows, "is_full": rows == ds.n_train, "n_train_positives": int(y.sum()),
-                "n_features": x.shape[1], "seed": seed, "test_setting": config.SAMLD_TEST_SETTING, "n_test": len(scores), "n_test_positives": int(test.y.sum()),
+                "n_features": x.shape[1], "seed": seed, "n_test": len(scores), "n_test_positives": int(test.y.sum()),
                 "metrics": m, **runlog.stamp(), **rec,
             }, scores)  # fmt: skip
             cases = m["by_case"]

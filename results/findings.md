@@ -46,6 +46,7 @@ Labels are lenders' decisions and prices, not ground truth about borrowers. Numb
 - Denial API test set: fixed at 100,000 rows instead, before any TabPFN result, to fit the token allowance. The sampling error in AP is then 0.0036, above the target. `hmda_test_size.csv`.
 - LightGBM's 1M → full gain for small lenders is still measurable on that test set with one seed per size: +0.050 to +0.056 AP across the three seeds, lowest interval end +0.042 (11,001 small-lender applications, 1,614 denied). `hmda_100k_check.csv`.
 - Rate: headline RMSE. Plain-language metric: average error, the average gap between the predicted and the actual interest rate, in basis points (100 bp = one percentage point). It is the candidate whose 1M → full change on the choice set was largest against its spread across seeds (43 seed SDs; `within_25bp` 24, `within_50bp` 35, `within_12.5bp` 19, `median_error_bp` 42). Test-set size rule: 200,000 rows, the smallest size tried whose 95% sampling error in RMSE (0.31 bp) is below the target (0.50 bp). `hmda_choice_workload.csv`, `hmda_test_size.csv`.
+- Rate API test set: fixed at 100,000 rows instead, before any TabPFN result, to fit the token allowance. The sampling error in RMSE is then 0.63 bp, above the target. `hmda_test_size.csv`.
 - Calling every application approved scores 75.1% on decisions called right, so that metric starts high. `hmda_split.csv`.
 - No single field gives the answer away. Best single field for denial: `dti`, AP 0.559 (2.24× the denial rate). For the rate: `lei`, R² 0.33. `hmda_single_feature.csv`.
 

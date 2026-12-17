@@ -113,7 +113,7 @@ def run_samld(features: Path, sizes, seeds, *, columns: str, period: str = "test
             s, record = np.load(score_path(rid)), json.loads(score_path(rid).with_suffix(".json").read_text())
             m = metrics.evaluate(y[at], s[at], w, typology[at], shortcut=shortcut[at], **args)
             full = metrics.evaluate(y, s, np.ones(len(y)), typology, shortcut=shortcut, **args)
-            runlog.save(rid, record | {"test_setting": config.SAMLD_TEST_SETTING, "n_test": len(at), "n_test_positives": int(y.sum()), "metrics": m,
+            runlog.save(rid, record | {"n_test": len(at), "n_test_positives": int(y.sum()), "metrics": m,
                                        "window_metrics": full}, None)  # fmt: skip
             print(f"{rid}: window AP {full['ap']:.4f}  alerts to catch 90% {full['alerts_to_catch_0.9']:.0f}  "
                   f"recall@0.1% {full['recall@0.001']:.3f}  @1% {full['recall@0.01']:.3f}  trees {record['fit']['trees']}  "

@@ -36,9 +36,6 @@ write("01_api_prices.ipynb", [
     cell("code", package("config", "api", "prices")),
     cell("code", "import pandas as pd\nfrom gobig import api, prices\napi.load_token()\nprint(api.usage())\n"
          "pd.set_option('display.width', 200)\n\n"
-         "for name, negatives in prices.SAMLD_TEST_OPTIONS.items():\n"
-         "    q = prices.quote_plan({'samld': prices.SAMLD_POSITIVES + negatives})\n"
-         "    print(f'\\nSAML-D test set: {negatives:,} negatives ({name})')\n"
-         "    print(prices.by_step(q).to_string())\n"
-         "    q.to_csv(f'quote_{name}.csv', index=False)"),
+         "q = prices.quote_plan()\nprint(prices.schedule(q).to_string(index=False))\n"
+         "print(prices.by_step(q).to_string())\nq.to_csv('quote.csv', index=False)"),
 ])  # fmt: skip

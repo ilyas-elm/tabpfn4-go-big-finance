@@ -1,0 +1,115 @@
+"""The queue of paid runs against a fake client: no network, no token, nothing charged."""
+
+import types
+
+import pytest
+
+from gobig import api, config, decisive, hmda, lgbm, prices, runlog, sweep
+from test_api import Fake, client  # noqa: F401
+from test_decisive import server_says
+from test_hmda import table  # noqa: F401
+
+DAY = "2026-12-18 00:00:00 UTC"
+
+
+def usage(used=0, monthly=None):
+    u = {"daily_token_limit": 5_000_000, "daily_tokens_used": used, "daily_reset_time": DAY,
+         "usage_limit": 5_000_000, "current_usage": used, "reset_time": DAY}  # fmt: skip
+    return u | ({"monthly_token_limit": monthly, "monthly_tokens_used": 4_832_168, "monthly_reset_time": "2027-01-01 00:00:00 UTC"} if monthly else {})
+
+
+@pytest.fixture
+def project(table, client, monkeypatch, tmp_path):  # noqa: F811
+    (tmp_path / "hmda").symlink_to(table[0] / "hmda")
+    monkeypatch.setattr(config, "DATA", tmp_path)
+    monkeypatch.setattr(config, "RESULTS", tmp_path / "results")
+    monkeypatch.setattr(config, "HMDA_TEST_ROWS", {"denial": 200, "rate": 150})
+    full = {f"hmda_{t}": hmda.Hmda(hmda.table_path(), t, memory_gb=0.5).n_train for t in hmda.TASKS}
+    monkeypatch.setattr(prices, "FULL_ROWS", prices.FULL_ROWS | full)
+    monkeypatch.setattr(prices, "PLAN", [("2", "hmda_rate", "v4", 0, 0), ("2", "hmda_rate", "v4", 1000, 0), ("1", "hmda_denial", "v3.5", 1000, 0)])
+    monkeypatch.setattr(api, "usage_numbers", usage)
+    monkeypatch.setattr(sweep, "price", lambda j: 1000)
+    monkeypatch.setattr(sweep, "SMALL", 1000)
+    monkeypatch.setattr(sweep, "lightgbm_at_100k", lambda task: 0 if task == "hmda_denial" else 1e9)
+    monkeypatch.setattr(Fake, "_last_meta", {})
+    server_says(monkeypatch, {"status": "completed", "fitted_test_set_id": "job-7"})
+    return full
+
+
+def test_any_limit_besides_the_daily_one_stops_before_sending(project, monkeypatch):
+    assert sweep.left_today() == 5_000_000
+    # What the server answered on 2026-12-14: the 'current' limit resets with the month, not the day.
+    real = usage(2_416_084, monthly=5_000_000) | {"reset_time": "2027-01-01 00:00:00 UTC"}
+    assert set(sweep.other_caps(sweep.limits(real))) == {"monthly", "current"}
+    monkeypatch.setattr(api, "usage_numbers", lambda: real)
+    with pytest.raises(SystemExit, match="monthly.*Nothing was sent"):
+        sweep.next_run("2099-01-01")
+    assert Fake.fits == 0
+    monkeypatch.setattr(api, "usage_numbers", lambda: usage() | {"monthly_token_limit": -1})  # -1 means no limit
+    assert sweep.left_today() == 5_000_000
+
+
+def test_queue_runs_the_plan_in_order_and_saves_what_is_needed(project, monkeypatch):
+    monkeypatch.setattr(sweep, "SIMILAR_TIME", 0)
+    ids = [j["rid"] for j in sweep.jobs()]
+    for i in range(3):
+        assert sweep.next_run("2099-01-01") == sweep.RAN
+        assert [runlog.exists(r) for r in ids] == [k <= i for k in range(3)]
+    assert sweep.next_run("2099-01-01") == sweep.ALL_DONE and Fake.predicts == 3
+    r = sweep.read(ids[0])
+    assert r["is_full"] and r["n_train"] == project["hmda_rate"] and r["n_test"] == 150 and r["tokens_charged"] == 0
+    assert r["server_predict_id"] == "job-7" and r["rows_check"] == "not reported" and sweep.predict_seconds(r) == 2.0
+    assert {"rmse_bp", "small_lender"} <= set(r["metrics"]) and len(runlog.load_scores(ids[0])) == 150
+
+
+def test_takes_the_first_run_that_fits_and_reports_a_full_day(project, monkeypatch):
+    monkeypatch.setattr(sweep, "price", lambda j: 4_000 if j["task"] == "hmda_rate" else 1000)
+    monkeypatch.setattr(api, "usage_numbers", lambda: usage(5_000_000 - 1500))
+    assert sweep.next_run("2099-01-01") == sweep.RAN
+    assert [runlog.exists(j["rid"]) for j in sweep.jobs()] == [False, False, True]
+    assert sweep.next_run("2099-01-01") == sweep.FULL_DAY and Fake.predicts == 1
+    assert sweep.next_run("2000-01-01") == sweep.ALL_DONE  # nothing starts after the last day
+
+
+def test_flat_pair_with_similar_server_times_stops_the_queue(project):
+    sweep.next_run("2099-01-01")
+    with pytest.raises(SystemExit, match="no measurable change"):  # the fake ignores its training rows
+        sweep.next_run("2099-01-01")
+
+
+def test_a_bad_score_or_fewer_rows_stops_the_queue(project, monkeypatch):
+    j = {"task": "hmda_rate", "model": "v4", "rows": 1_000_000, "seed": 0, "rid": "x"}
+    monkeypatch.setattr(sweep, "lightgbm_at_100k", lambda task: 90.0)
+    assert "worse than LightGBM" in sweep.reason_to_stop(j, {"metrics": {"rmse_bp": 95.0}})
+    assert sweep.reason_to_stop(j | {"rows": 500}, {"metrics": {"rmse_bp": 95.0}}) is None
+    server_says(monkeypatch, {"status": "completed", "rows_used": 3})
+    with pytest.raises(decisive.FewerRows, match="Nothing was charged"):
+        sweep.next_run("2099-01-01")
+    assert Fake.predicts == 0
+
+
+def test_a_crash_after_submitting_is_collected_without_a_second_charge(project, monkeypatch):
+    monkeypatch.setattr(prices, "PLAN", prices.PLAN[2:])
+    Fake.crash_on_wait = 1
+    with pytest.raises(ConnectionError):
+        sweep.next_run("2099-01-01")
+    monkeypatch.setattr(api, "usage_numbers", lambda: usage(5_000_000))  # the day is full, but this one is paid for
+    assert sweep.next_run("2099-01-01") == sweep.RAN and Fake.predicts == Fake.fits == 1
+    assert sweep.read(sweep.jobs()[0]["rid"])["tokens_charged"] is None
+
+
+def test_holder_goes_on_retries_and_pauses(project, monkeypatch):
+    codes, calls, naps = iter([0, 0, sweep.NETWORK, sweep.FULL_DAY, 1, 0, sweep.ALL_DONE]), [], []
+    monkeypatch.setattr(sweep.subprocess, "run", lambda cmd: calls.append(cmd[3]) or types.SimpleNamespace(returncode=next(codes)))
+    monkeypatch.setattr(sweep, "wait_until", lambda ready: naps.append("wait") or (config.DATA / "state" / "resume").touch())
+    monkeypatch.setattr(sweep.time, "sleep", lambda s: naps.append(s))
+    sweep.hold("2099-01-01")
+    assert calls == ["check"] + ["next"] * 6 and naps == ["wait", 120, "wait", "wait"][1:]
+
+
+def test_every_planned_run_matches_a_lightgbm_run_and_the_locked_test_sets():
+    for j in sweep.jobs():
+        t = j["task"]
+        light = lgbm.rid_for("test", j["rows"], j["seed"], "sender_view") if t == "samld" else lgbm.hmda_rid(t.removeprefix("hmda_"), j["rows"], j["seed"])
+        assert runlog.exists(light) and sweep.read(light)["n_test"] == prices.TEST_ROWS[t], light
+        assert sweep.read(light)["n_features"] == sweep.columns(t)
