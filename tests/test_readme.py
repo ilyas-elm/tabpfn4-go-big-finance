@@ -1,0 +1,168 @@
+"""Every number quoted in README.md and APPENDIX.md, rebuilt from the CSV file it came from."""
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+R = ROOT / "results"
+V4, LG, DIFF = "tabpfn-v4", "lightgbm", "tabpfn-v4 minus lightgbm"
+SIZES = {"1M": 1_000_000, "full": 6_996_607}
+
+
+@pytest.fixture(scope="module")
+def docs():
+    return {f: " ".join((ROOT / f).read_text().replace("**", "").split()) for f in ("README.md", "APPENDIX.md")}
+
+
+@pytest.fixture(scope="module")
+def cmp():
+    return pd.read_csv(R / "hmda_tabpfn_vs_lightgbm.csv").set_index(["rows", "metric", "model", "quantity"])
+
+
+@pytest.fixture(scope="module")
+def runs():
+    return pd.read_csv(R / "runs.csv", low_memory=False)
+
+
+def signed(v, digits=3, scale=1):
+    return f"{v * scale:+.{digits}f}".replace("-", "−")
+
+
+def spread(r, digits=3, scale=1):
+    return f"{signed(r.value, digits, scale)} ({signed(r.lo, digits, scale)} to {signed(r.hi, digits, scale)})"
+
+
+def test_readme_tables(docs, cmp):
+    cols = [(LG, "1M"), (LG, "full"), (V4, "1M"), (V4, "full")]
+    for seg, flagged in (("small_lender", 0), ("all", 1)):
+        for label, metric, show in (
+            ("Of 100 applications it is most sure about, how many were denied", "precision@0.1", lambda v: f"{100 * v:.{flagged}f}"),
+            ("Share of applications to read, riskiest first, to find 80% of the denials", "reviews_to_catch_0.8", lambda v: f"{100 * v:.0f}%"),
+            ("Yes/no calls right, out of 100", "accuracy@0.5", lambda v: f"{100 * v:.1f}"),
+            ("Ranking score (AP)", "ap", lambda v: f"{v:.3f}"),
+        ):  # fmt: skip
+            row = f"| {label} | " + " | ".join(show(cmp.value[seg, metric, m, q]) for m, q in cols) + " |"
+            assert row in docs["README.md"], row
+
+
+def test_every_gain_in_the_tables_is_measurable(cmp):
+    """README: every step from 1M to 7M rows is larger than the uncertainty from the test applications."""
+    gains = cmp[cmp.index.get_level_values("quantity") == "gain"]
+    gains = gains[gains.index.get_level_values("model") != DIFF]
+    assert len(gains) == 16 and ((gains.lo > 0) | (gains.hi < 0)).all()
+
+
+def test_headline_claims(docs, cmp, runs):
+    text, v = docs["README.md"], cmp.value
+    at = {q: 100 * v["small_lender", "precision@0.1", V4, q] for q in SIZES}
+    assert f"{at['full']:.0f} in 100 really had been, up from {at['1M']:.0f}." in text
+    for seg in ("all", "small_lender"):
+        for q in ("1M", "full", "1M against full"):
+            assert cmp.lo[seg, "ap", DIFF, q] > 0  # TabPFN-4 ahead at both sizes, and at 1M against 7M
+        assert cmp.hi[seg, "ap", DIFF, "gain"] < 0  # LightGBM gains more from the extra rows
+    for q in SIZES:  # the lead is largest at small lenders
+        assert cmp.lo["small_lender", "ap", DIFF, q] > cmp.hi["all", "ap", DIFF, q]
+    assert cmp.lo["small_lender", "ap", V4, "gain"] > cmp.hi["all", "ap", V4, "gain"]
+    assert f"rose by {v['small_lender', 'ap', V4, 'gain']:.3f} for small lenders and by {v['all', 'ap', V4, 'gain']:.3f} overall" in text
+    assert f"from {v['small_lender', 'ap', DIFF, '1M']:.3f} at 1 million rows to {v['small_lender', 'ap', DIFF, 'full']:.3f} at 7 million" in text
+    assert f"only {100 * v['all', 'accuracy@0.5', V4, 'gain']:.1f} more right answers per 100" in text
+    tie = cmp.loc[("all", "accuracy@0.5", DIFF, "1M against full")]
+    assert tie.lo < 0 < tie.hi
+    d = runs[(runs.dataset == "hmda_denial") & (runs.model == LG) & runs.n_train.isin(SIZES.values())]
+    assert d.groupby("seed").size().tolist() == [2, 2, 2]
+    moved = d.groupby("n_train")["metrics.small_lender.ap"].agg(lambda x: x.max() - x.min()).max()
+    assert f"moved by at most {moved:.3f} on the small-lender" in text
+    assert d["time.fit_s"].max() < 20 * 60 and "in under 20 minutes" in text
+
+
+def test_base_rates_and_shares(docs):
+    k = pd.read_csv(R / "hmda_100k_check.csv").query("seed == 0").set_index("rows")
+    share = k.denied / k.test_rows
+    assert f"right {100 - 100 * share['small_lender']:.1f} times out of 100 at small lenders and {100 - 100 * share['all']:.1f} times overall" in docs["README.md"]
+    assert f"score {share['all']:.2f} for all applicants and {share['small_lender']:.2f} at small lenders" in docs["README.md"]
+    assert f"({100 * share['all']:.1f}% denied overall, {100 * share['small_lender']:.1f}% at small lenders)" in docs["APPENDIX.md"]
+    assert f"{k.test_rows['small_lender']:,} rows, {k.denied['small_lender']:,} denials" in docs["APPENDIX.md"]
+    split = pd.read_csv(R / "hmda_split.csv").set_index("split")
+    assert f"received {100 * split.small_lender_share['test']:.0f}% of the applications" in docs["README.md"]
+    assert f"Training {split.denial_rows['train']:,} rows, test pool {split.denial_rows['test']:,}" in docs["APPENDIX.md"]
+
+
+def test_appendix_ranges(docs, cmp):
+    text = docs["APPENDIX.md"]
+    names = {"all": "All applicants", "small_lender": "Small lenders"}
+    for seg, who in names.items():
+        for m, model in ((V4, "TabPFN-4"), (LG, "LightGBM")):
+            row = [f"{cmp.value[seg, 'ap', m, q]:.3f}" for q in SIZES]
+            assert f"| {who} | {model} | {row[0]} | {row[1]} | {spread(cmp.loc[(seg, 'ap', m, 'gain')])} |" in text
+    for label, q in (("Both at 1M rows", "1M"), ("Both at full size", "full"), ("TabPFN-4 at 1M, LightGBM at full size", "1M against full"),
+                     ("TabPFN-4's gain minus LightGBM's gain", "gain")):  # fmt: skip
+        assert f"| {label} | " + " | ".join(spread(cmp.loc[(s, "ap", DIFF, q)]) for s in names) + " |" in text
+    for m, model in ((V4, "TabPFN-4"), (LG, "LightGBM")):
+        a, b = (100 * cmp.value["small_lender", "precision@0.1", m, q] for q in SIZES)
+        assert f"| {model} | {a:.1f}% | {b:.1f}% | {spread(cmp.loc[('small_lender', 'precision@0.1', m, 'gain')], 1, 100)} |" in text
+    tie = cmp.loc[("all", "accuracy@0.5", DIFF, "1M against full")]
+    assert f"is {signed(tie.value, 2, 100)} points ({signed(tie.lo, 2, 100)} to {signed(tie.hi, 2, 100)})" in text
+
+
+def test_run_details(docs):
+    text = docs["APPENDIX.md"]
+    full, small = (json.loads((R / "runs" / f"hmda_denial-denial-tabpfn-v4-n{n}-s0.json").read_text()) for n in (SIZES["full"], SIZES["1M"]))
+    prep = [r["server_time"]["fit"]["train_set_transform_s"] for r in (full, small)]
+    pred = [r["server_time"]["predict"][0]["predict_s"] for r in (full, small)]
+    assert f"| Server time, preparing the training rows | {prep[0]:.1f} s | {prep[1]:.1f} s |" in text
+    assert f"| Server time, prediction | {pred[0]:.1f} s | {pred[1]:.1f} s |" in text
+    assert f"| Total time seen from the laptop, with upload | {full['time']['total_s']:.0f} s | {small['time']['total_s']:.0f} s |" in text
+    assert f"| Tokens charged | {full['tokens_charged']:,} | {small['tokens_charged']:,} |" in text
+    assert f"| Training rows used, according to the server | {full['rows_check']} | {small['rows_check']} |" in text
+    assert f"| Fit job ID | `{full['server_fit_id']}` | `{small['server_fit_id']}` |" in text
+    assert f"| Prediction job ID | `{full['server_predict_id']}` | `{small['server_predict_id']}` |" in text
+    ratio = full["n_train"] / small["n_train"]
+    assert f"Prediction took {pred[0] / pred[1]:.1f} times as long for {ratio:.1f} times as many rows" in text
+    assert f"Preparing the training rows took {prep[0] / prep[1]:.1f} times as long" in text
+    assert f"{full['tokens_charged'] + small['tokens_charged']:,} tokens" in text
+    assert f"charged {full['tokens_charged']:,} API tokens" in docs["README.md"]
+
+
+def test_lightgbm_times(docs, runs):
+    d = runs[(runs.dataset == "hmda_denial") & (runs.model == LG)].groupby("n_train")
+    for n, g in d:
+        t, k = g["time.fit_s"], g["fit.trees"]
+        assert f"| {n:,} | {t.min():,.0f}–{t.max():,.0f} s | {k.min():,.0f}–{k.max():,.0f} |" in docs["APPENDIX.md"]
+        assert (k < g["params.max_trees"] - g["params.patience"]).all()
+
+
+def test_copies(docs):
+    d = pd.read_csv(R / "hmda_duplicate_check.csv").set_index(["rows", "kept"])
+    assert f"{d.test_rows['all', 'every row'] - d.test_rows['all', 'without copies']} of the 100,000" in docs["APPENDIX.md"]
+    aps = d.drop(columns="test_rows")
+    moved = max((aps.loc[s, "every row"] - aps.loc[s, "without copies"]).abs().max() for s in ("all", "small_lender"))
+    assert f"no AP changes by more than {moved:.4f}" in docs["APPENDIX.md"]
+
+
+def test_samld_and_rates(docs):
+    g = pd.read_csv(R / "samld_lightgbm_gain.csv").query("feature_set == 'sender_view'").set_index(["from_rows", "metric"])
+    ap, work = g.loc[(3_000_000, "ap")], g.loc[(1_000_000, "alerts_to_catch_0.9")]
+    assert f"{ap.a:.3f} with 3 million and {ap.b:.3f} with all 7.9 million" in docs["README.md"]
+    assert f"from {work.a:,.0f} to {work.b:,.0f} transfers" in docs["README.md"]
+    assert f"changes by {signed(ap['diff'])} (95% range {signed(ap.diff_lo)} to {signed(ap.diff_hi)})" in docs["APPENDIX.md"]
+    k = pd.read_csv(R / "samld_leak_check.csv").query("rule == 'shortcut' and metric == 'alerts_to_catch_0.9'").set_index("cases")
+    s, o = k.loc["shortcut"], k.loc["other"]
+    assert s.change_hi < 0 and o.change_lo < 0 < o.change_hi
+    assert f"falls by {-s.change:,.0f} (95% range {-s.change_hi:,.0f} to {-s.change_lo:,.0f})" in docs["APPENDIX.md"]
+    assert f"falls by {-o.change:,.0f}, with a range from {-o.change_lo:,.0f} fewer to {o.change_hi:,.0f} more" in docs["APPENDIX.md"]
+    c = pd.read_csv(R / "samld_curve.csv").set_index(["feature_set", "n_train"]).window_ap
+    for label, f in (("Sending bank's view (main setup)", "sender_view"), ("Both accounts' history", "both_sides"), ("The transfer alone", "transaction")):
+        assert f"| {label} | " + " | ".join(f"{c[f, n]:.3f}" for n in (1_000_000, 3_000_000, 7_946_031)) + " |" in docs["APPENDIX.md"]
+    r = pd.read_csv(R / "hmda_curve.csv").query("task == 'rate'").set_index("n_train").pool_mae_bp / 100
+    assert f"from {r[1_000_000]:.2f} to {r[4_791_256]:.2f} percentage points" in docs["APPENDIX.md"]
+
+
+def test_links_point_at_real_files(docs):
+    import re
+
+    for text in docs.values():
+        for target in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", text):
+            assert (ROOT / target).exists(), target

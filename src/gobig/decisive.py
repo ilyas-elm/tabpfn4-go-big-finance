@@ -6,7 +6,8 @@ full     the full-size run, then stop. The fit is free; the prediction is charge
 small    the 1M-row run. Refused until `full` is done, and refused if the server reported fewer rows.
 both     full, then small, with one token prompt. Goes on when the server reports no row count, stops
          when it reports fewer rows or when the full-size result is clearly broken.
-compare  free. TabPFN-4 next to LightGBM, all applicants and small lenders, on the same test rows.
+export   free, needs the HMDA table. Puts the test labels and LightGBM's scores in results/predictions.
+compare  free, needs only results/predictions. TabPFN-4 next to LightGBM on the same test rows.
 
 Both runs use seed 0 and the same 100k test rows. Every server reply is logged to data/state/.
 """
@@ -149,6 +150,12 @@ def run(ds: hmda.Hmda, n: int, quote: int) -> str:
     return verdict
 
 
+def full_size() -> int:
+    """Training rows of the finished full-size TabPFN-4 run."""
+    runs = [json.loads(f.read_text()) for f in (config.RESULTS / "runs").glob("hmda_denial-denial-tabpfn-v4-*.json")]
+    return next(r["n_train"] for r in runs if r["is_full"])
+
+
 def lightgbm_check(reps: int = 1000) -> pd.DataFrame:
     """LightGBM's 1M -> full AP gain on the API test set, one seed pair at a time, rows resampled.
 
@@ -176,22 +183,46 @@ def lightgbm_check(reps: int = 1000) -> pd.DataFrame:
     return df
 
 
+def test_rows_path():
+    return config.RESULTS / "predictions" / "hmda_denial_test_rows.parquet"
+
+
+def export() -> None:
+    """Everything `compare` needs, small enough for the repo: labels, the small-lender flag, whether an
+    identical application is in the training rows, and LightGBM's seed-0 scores. No applicant fields."""
+    ds = hmda.Hmda(hmda.table_path(), TASK)
+    meta = ds.eval_meta("test")
+    at = hmda.sample_test(meta, config.HMDA_TEST_ROWS[TASK])
+    test = meta.iloc[at].reset_index(drop=True)
+    key = "hash(" + ", ".join(f"COALESCE({c}::VARCHAR, '~')" for c in ds.features) + ")"
+    ds.con.register("wanted_test", test[["row_id"]])
+    copies = ds.con.execute(
+        f"WITH a AS (SELECT row_id, split, {key} AS h FROM {ds.table}), t AS (SELECT DISTINCT h FROM a WHERE split = 'train') "
+        "SELECT row_id, t.h IS NOT NULL AS copy_in_training FROM wanted_test JOIN a USING (row_id) LEFT JOIN t USING (h)").df()  # fmt: skip
+    out = test.merge(copies, on="row_id", validate="one_to_one")
+    out = out.assign(y=out.y.astype("int8"))[["y", "small_lender", "copy_in_training"]]
+    if test_rows_path().exists() and not pd.read_parquet(test_rows_path()).equals(out):
+        raise SystemExit("These test applications differ from the ones TabPFN-4 was scored on, so the saved TabPFN-4 scores don't fit "
+                         "them. The public HMDA file has probably changed: compare your file with results/hmda_source.csv.")  # fmt: skip
+    for n in (SMALL, ds.n_train):
+        rid = lgbm.hmda_rid(TASK, n, SEED)
+        runlog.save_scores(rid, np.load(lgbm.hmda_score_path(rid, "test"))[at])
+    out.to_parquet(test_rows_path(), index=False)
+
+
 def compare(reps: int = 2000) -> pd.DataFrame:
     """AP and decisions called right at 1M and full, the gain, and TabPFN-4 minus LightGBM.
 
     Test rows are resampled, the same draw for every model. One seed per fit, so the intervals do not
     include how much a result moves with the seed."""
-    ds = hmda.Hmda(hmda.table_path(), TASK)
-    meta = ds.eval_meta("test")
-    at = hmda.sample_test(meta, config.HMDA_TEST_ROWS[TASK])
-    test, y = meta.iloc[at], meta.iloc[at].y.to_numpy(dtype=float)
-    sizes = {"1M": SMALL, "full": ds.n_train}
-    models = {}
+    test = pd.read_parquet(test_rows_path())
+    y = test.y.to_numpy(dtype=float)
+    sizes = {"1M": SMALL, "full": full_size()}
+    preds = {}
     for size, n in sizes.items():
-        models["lightgbm", size] = np.load(lgbm.hmda_score_path(lgbm.hmda_rid(TASK, n, SEED), "test"))[at]
-        models["tabpfn-v4", size] = runlog.load_scores(run_id(n))
-    preds = {k: metrics.hmda_model(TASK, v, y) for k, v in models.items()}
-    stats = {k: metrics.denial_stats(config.HMDA_REVIEW_SHARES)[k] for k in ("ap", "accuracy@0.5")}
+        for model, rid in (("lightgbm", lgbm.hmda_rid(TASK, n, SEED)), ("tabpfn-v4", run_id(n))):
+            preds[model, size] = metrics.hmda_model(TASK, runlog.load_scores(rid), y)
+    stats = {k: metrics.denial_stats(config.HMDA_REVIEW_SHARES)[k] for k in ("ap", "accuracy@0.5", "precision@0.1", "reviews_to_catch_0.8")}
     masks = {"all": np.ones(len(y)), "small_lender": test.small_lender.to_numpy(dtype=float)}
 
     def values(w):
@@ -216,16 +247,28 @@ def compare(reps: int = 2000) -> pd.DataFrame:
     df = pd.DataFrame(rows).assign(test_rows=len(y), seed=SEED)
     df.to_csv(config.RESULTS / "hmda_tabpfn_vs_lightgbm.csv", index=False, float_format="%.6g")
     print(df.to_string(index=False))
+
+    # The same AP without the test applications that have an identical copy in the training rows.
+    copy, rows = test.copy_in_training.to_numpy(), []
+    for seg in SEGMENTS:
+        for kept, keep in (("every row", np.ones(len(y))), ("without copies", (~copy).astype(float))):
+            w = masks[seg] * keep
+            rows.append({"rows": seg, "kept": kept, "test_rows": int(w.sum())}
+                        | {f"{m} {size}": stats["ap"](p, w) for (m, size), p in preds.items()})  # fmt: skip
+    dup = pd.DataFrame(rows)
+    dup.to_csv(config.RESULTS / "hmda_duplicate_check.csv", index=False, float_format="%.6g")
+    print(dup.to_string(index=False))
     return df
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices=["lightgbm", "check", "full", "small", "both", "compare"])
+    p.add_argument("step", choices=["lightgbm", "check", "full", "small", "both", "export", "compare"])
     p.add_argument("--rows-not-reported-ok", action="store_true", help="allow `small` when the server did not say how many rows it used")
     a = p.parse_args()
-    if a.step in ("compare", "lightgbm"):
-        compare() if a.step == "compare" else lightgbm_check()
+    free = {"compare": compare, "lightgbm": lightgbm_check, "export": export}
+    if a.step in free:
+        free[a.step]()
         return
     ds = hmda.Hmda(hmda.table_path(), TASK)
     cols = len(ds.features)

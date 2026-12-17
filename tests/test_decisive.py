@@ -86,6 +86,8 @@ def test_comparison_puts_both_models_on_the_same_rows(setup, monkeypatch):
     lgbm.run_hmda(hmda.table_path(), "denial", [1000, config.FULL], [0], memory_gb=0.5)
     for n in (config.FULL, 1000):
         decisive.run(setup, n, 1000)
+    decisive.export()
+    monkeypatch.setattr(config, "DATA", config.DATA / "gone")  # the comparison needs only results/
     c = decisive.compare(reps=20).set_index(["rows", "metric", "model", "quantity"]).value
     run = json.loads((config.RESULTS / "runs" / f"{decisive.run_id(1000)}.json").read_text())
     assert c["small_lender", "ap", "tabpfn-v4", "1M"] == pytest.approx(run["metrics"]["small_lender"]["ap"], abs=1e-5)

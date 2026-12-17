@@ -1,0 +1,5 @@
+rows,kept,test_rows,lightgbm 1M,tabpfn-v4 1M,lightgbm full,tabpfn-v4 full
+all,every row,100000,0.835706,0.860079,0.855627,0.869185
+all,without copies,99389,0.835029,0.85958,0.854928,0.868588
+small_lender,every row,11001,0.644378,0.730307,0.700033,0.769111
+small_lender,without copies,10917,0.645169,0.731368,0.700137,0.769839

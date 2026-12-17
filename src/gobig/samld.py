@@ -52,7 +52,7 @@ def download(dest: Path) -> Path:
     if mounted:
         return mounted[0]
     if shutil.which("kaggle") is None:
-        raise SystemExit("The kaggle CLI is missing: pip install '.[data]', then see README > Data.")
+        raise SystemExit("The kaggle CLI is missing: run `make setup`, then see APPENDIX.md > Rerunning everything.")
     dest.mkdir(parents=True, exist_ok=True)
     subprocess.run(["kaggle", "datasets", "download", config.SAMLD_KAGGLE, "-p", str(dest)], check=True)
     for z in dest.glob("*.zip"):

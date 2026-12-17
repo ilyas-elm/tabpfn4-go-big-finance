@@ -1,40 +1,56 @@
-.PHONY: setup data shortcuts lightgbm checks findings hmda-data hmda-lightgbm hmda-checks table notebooks test
-setup:
-	pip install -e '.[api,data,dev]'
+PY = .venv/bin/python
+export PATH := $(CURDIR)/.venv/bin:$(PATH)
+.PHONY: report all setup data shortcuts lightgbm checks findings hmda-data hmda-lightgbm hmda-checks table notebooks test
+report: .venv/ready   ## comparison, findings and plot from the saved results: no data, no API token
+	$(PY) -c "from gobig import runlog; print(len(runlog.table()), 'runs')"
+	$(PY) -m gobig.decisive compare
+	$(PY) -m gobig.hmda_checks curve
+	$(PY) -m gobig.checks curve
+	$(PY) -m gobig.findings
+	$(PY) -m gobig.plots
+all: setup data shortcuts lightgbm checks hmda-data hmda-lightgbm hmda-checks report   ## from raw data: many hours
+.venv/ready: pyproject.toml
+	python3 -m venv .venv
+	$(PY) -m pip install -q -e '.[dev]'
+	touch $@
+setup: .venv/ready
+	$(PY) -m pip install -q -e '.[api,data,dev]'
 data:            ## download SAML-D (needs Kaggle credentials) and build the features
-	python -m gobig.samld
+	$(PY) -m gobig.samld
 shortcuts:       ## does any single feature give the label away?
-	python -m gobig.shortcuts samld
+	$(PY) -m gobig.shortcuts samld
 lightgbm:        ## every LightGBM run: June for choices, then the test window (about an hour on a laptop)
-	python -m gobig.lgbm --period june --sizes 1000000 0
-	python -m gobig.lgbm --columns sender_view
-	python -m gobig.lgbm --columns no_payee_novelty --sizes 1000000 0
-	python -m gobig.lgbm --columns transaction
-	python -m gobig.lgbm --columns both_sides
+	$(PY) -m gobig.lgbm --period june --sizes 1000000 0
+	$(PY) -m gobig.lgbm --columns sender_view
+	$(PY) -m gobig.lgbm --columns no_payee_novelty --sizes 1000000 0
+	$(PY) -m gobig.lgbm --columns transaction
+	$(PY) -m gobig.lgbm --columns both_sides
 checks:          ## workload metric, leak check, 1M vs full intervals, test-set size, curve summary
-	python -m gobig.checks workload
-	python -m gobig.checks rule
-	python -m gobig.checks leak
-	python -m gobig.checks gain
-	python -m gobig.checks testsize
-	python -m gobig.checks curve
+	$(PY) -m gobig.checks workload
+	$(PY) -m gobig.checks rule
+	$(PY) -m gobig.checks leak
+	$(PY) -m gobig.checks gain
+	$(PY) -m gobig.checks testsize
+	$(PY) -m gobig.checks curve
 findings:        ## results/findings.md, the recorded findings in words, from the CSV files (no data needed)
-	python -m gobig.checks curve
-	python -m gobig.findings
+	$(PY) -m gobig.checks curve
+	$(PY) -m gobig.findings
 hmda-data:       ## HMDA 2023: download the CFPB public file (625 MB) and build the table; CSV=path uses a local copy
-	python -m gobig.hmda $(if $(CSV),--csv $(CSV))
-	python -m gobig.shortcuts hmda
+	$(PY) -m gobig.hmda $(if $(CSV),--csv $(CSV))
+	$(PY) -m gobig.shortcuts hmda
 hmda-lightgbm:   ## every LightGBM run for both HMDA tasks (a few hours on a laptop)
-	python -m gobig.lgbm --hmda denial
-	python -m gobig.lgbm --hmda rate
+	$(PY) -m gobig.lgbm --hmda denial
+	$(PY) -m gobig.lgbm --hmda rate
 hmda-checks:     ## metric choice on the choice set, test-set size, intervals, curve summary
-	python -m gobig.hmda_checks workload
-	python -m gobig.hmda_checks testsize
-	python -m gobig.hmda_checks gain
-	python -m gobig.hmda_checks curve
+	$(PY) -m gobig.hmda_checks workload
+	$(PY) -m gobig.hmda_checks testsize
+	$(PY) -m gobig.hmda_checks gain
+	$(PY) -m gobig.hmda_checks curve
+	$(PY) -m gobig.decisive lightgbm
+	$(PY) -m gobig.decisive export
 table:           ## rebuild results/runs.csv from the cached runs
-	python -c "from gobig import runlog; print(len(runlog.table()), 'runs')"
+	$(PY) -c "from gobig import runlog; print(len(runlog.table()), 'runs')"
 notebooks:       ## rebuild the self-contained notebooks from the source
-	python notebooks/build.py
-test:
-	python -m pytest -q
+	$(PY) notebooks/build.py
+test: setup        ## every check, on small made-up data; also installs the API client, which the tests fake
+	$(PY) -m pytest -q

@@ -43,15 +43,20 @@ def stamp() -> dict:
 
 def save(rid: str, record: dict, scores: np.ndarray | None) -> None:
     """`scores` is None for runs that can be repeated for free."""
-    runs, preds = config.RESULTS / "runs", config.RESULTS / "predictions"
+    runs = config.RESULTS / "runs"
     runs.mkdir(parents=True, exist_ok=True)
     if scores is not None:
-        preds.mkdir(parents=True, exist_ok=True)
-        pd.DataFrame({"score": np.asarray(scores, dtype=np.float32)}).to_parquet(
-            preds / f"{rid}.parquet", compression="zstd", compression_level=15, index=False,
-            use_dictionary=False, use_byte_stream_split=True,
-        )
+        save_scores(rid, scores)
     (runs / f"{rid}.json").write_text(json.dumps({"run_id": rid} | record, indent=1) + "\n")
+
+
+def save_scores(rid: str, scores: np.ndarray) -> None:
+    preds = config.RESULTS / "predictions"
+    preds.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame({"score": np.asarray(scores, dtype=np.float32)}).to_parquet(
+        preds / f"{rid}.parquet", compression="zstd", compression_level=15, index=False,
+        use_dictionary=False, use_byte_stream_split=True,
+    )  # fmt: skip
 
 
 def load_scores(rid: str) -> np.ndarray:

@@ -19,6 +19,26 @@ all,accuracy@0.5,tabpfn-v4 minus lightgbm,1M,0.0094,0.00821,0.0105003,100000,0
 all,accuracy@0.5,tabpfn-v4 minus lightgbm,full,0.00486,0.00389975,0.0058,100000,0
 all,accuracy@0.5,tabpfn-v4 minus lightgbm,gain,-0.00454,-0.00576,-0.00330975,100000,0
 all,accuracy@0.5,tabpfn-v4 minus lightgbm,1M against full,0.00091,-7.025e-05,0.00184025,100000,0
+all,precision@0.1,lightgbm,1M,0.9859,0.9828,0.9884,100000,0
+all,precision@0.1,lightgbm,full,0.9932,0.9912,0.9947,100000,0
+all,precision@0.1,lightgbm,gain,0.0073,0.0054,0.0095,100000,0
+all,precision@0.1,tabpfn-v4,1M,0.9945,0.993,0.9961,100000,0
+all,precision@0.1,tabpfn-v4,full,0.9972,0.9959,0.9983,100000,0
+all,precision@0.1,tabpfn-v4,gain,0.0027,0.0015,0.0038,100000,0
+all,precision@0.1,tabpfn-v4 minus lightgbm,1M,0.0086,0.0068,0.0113,100000,0
+all,precision@0.1,tabpfn-v4 minus lightgbm,full,0.004,0.0026,0.0056,100000,0
+all,precision@0.1,tabpfn-v4 minus lightgbm,gain,-0.0046,-0.0071,-0.0026,100000,0
+all,precision@0.1,tabpfn-v4 minus lightgbm,1M against full,0.0013,0.0001,0.0029,100000,0
+all,reviews_to_catch_0.8,lightgbm,1M,0.317872,0.312167,0.322777,100000,0
+all,reviews_to_catch_0.8,lightgbm,full,0.296702,0.292192,0.301431,100000,0
+all,reviews_to_catch_0.8,lightgbm,gain,-0.02117,-0.02395,-0.01784,100000,0
+all,reviews_to_catch_0.8,tabpfn-v4,1M,0.291852,0.286896,0.296209,100000,0
+all,reviews_to_catch_0.8,tabpfn-v4,full,0.283592,0.279269,0.28763,100000,0
+all,reviews_to_catch_0.8,tabpfn-v4,gain,-0.00826,-0.01026,-0.00616925,100000,0
+all,reviews_to_catch_0.8,tabpfn-v4 minus lightgbm,1M,-0.02602,-0.0290802,-0.02232,100000,0
+all,reviews_to_catch_0.8,tabpfn-v4 minus lightgbm,full,-0.01311,-0.0158303,-0.01065,100000,0
+all,reviews_to_catch_0.8,tabpfn-v4 minus lightgbm,gain,0.01291,0.00925,0.0158807,100000,0
+all,reviews_to_catch_0.8,tabpfn-v4 minus lightgbm,1M against full,-0.00485,-0.00775,-0.00217975,100000,0
 small_lender,ap,lightgbm,1M,0.644378,0.621469,0.666939,100000,0
 small_lender,ap,lightgbm,full,0.700033,0.679575,0.720591,100000,0
 small_lender,ap,lightgbm,gain,0.0556554,0.0462931,0.0644384,100000,0
@@ -39,3 +59,23 @@ small_lender,accuracy@0.5,tabpfn-v4 minus lightgbm,1M,0.0161803,0.0128565,0.0194
 small_lender,accuracy@0.5,tabpfn-v4 minus lightgbm,full,0.011908,0.00896833,0.0149508,100000,0
 small_lender,accuracy@0.5,tabpfn-v4 minus lightgbm,gain,-0.00427234,-0.00787748,-0.000640343,100000,0
 small_lender,accuracy@0.5,tabpfn-v4 minus lightgbm,1M against full,0.00536315,0.00259674,0.00810233,100000,0
+small_lender,precision@0.1,lightgbm,1M,0.714481,0.679932,0.748392,100000,0
+small_lender,precision@0.1,lightgbm,full,0.760931,0.725566,0.79105,100000,0
+small_lender,precision@0.1,lightgbm,gain,0.0464503,0.0291497,0.0619058,100000,0
+small_lender,precision@0.1,tabpfn-v4,1M,0.790019,0.754682,0.823841,100000,0
+small_lender,precision@0.1,tabpfn-v4,full,0.842651,0.804771,0.869884,100000,0
+small_lender,precision@0.1,tabpfn-v4,gain,0.0526316,0.0324626,0.0649963,100000,0
+small_lender,precision@0.1,tabpfn-v4 minus lightgbm,1M,0.0755386,0.0578886,0.0963076,100000,0
+small_lender,precision@0.1,tabpfn-v4 minus lightgbm,full,0.0817198,0.0629163,0.0987633,100000,0
+small_lender,precision@0.1,tabpfn-v4 minus lightgbm,gain,0.00618126,-0.0180021,0.0256294,100000,0
+small_lender,precision@0.1,tabpfn-v4 minus lightgbm,1M against full,0.0290883,0.0137355,0.0487269,100000,0
+small_lender,reviews_to_catch_0.8,lightgbm,1M,0.356713,0.331241,0.380577,100000,0
+small_lender,reviews_to_catch_0.8,lightgbm,full,0.307263,0.285911,0.326356,100000,0
+small_lender,reviews_to_catch_0.8,lightgbm,gain,-0.04945,-0.0681883,-0.0326466,100000,0
+small_lender,reviews_to_catch_0.8,tabpfn-v4,1M,0.282902,0.26049,0.299342,100000,0
+small_lender,reviews_to_catch_0.8,tabpfn-v4,full,0.250541,0.233851,0.267691,100000,0
+small_lender,reviews_to_catch_0.8,tabpfn-v4,gain,-0.0323607,-0.043439,-0.0161901,100000,0
+small_lender,reviews_to_catch_0.8,tabpfn-v4 minus lightgbm,1M,-0.0738115,-0.096192,-0.0566782,100000,0
+small_lender,reviews_to_catch_0.8,tabpfn-v4 minus lightgbm,full,-0.0567221,-0.0706737,-0.0406565,100000,0
+small_lender,reviews_to_catch_0.8,tabpfn-v4 minus lightgbm,gain,0.0170894,-0.000271759,0.0416695,100000,0
+small_lender,reviews_to_catch_0.8,tabpfn-v4 minus lightgbm,1M against full,-0.0243614,-0.0420441,-0.00936094,100000,0

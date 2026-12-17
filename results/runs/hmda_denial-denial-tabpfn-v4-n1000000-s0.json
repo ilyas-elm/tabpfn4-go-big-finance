@@ -146,5 +146,6 @@
    "model_path": "/app/tabpfn_models/tabpfn-v4-20261116.safetensors",
    "balance_probabilities": false
   }
- }
+ },
+ "server_predict_id": "01a2765e-6988-7b10-969e-92467573f020"
 }
