@@ -22,7 +22,7 @@ import pandas as pd
 
 from . import api, config, hmda, lgbm, metrics, runlog
 
-TASK, SEED, SMALL = "denial", 0, 1_000_000
+TASK, SEED, SMALL, TINY = "denial", 0, 1_000_000, 100_000
 SEGMENTS = ("all", "small_lender")
 
 
@@ -204,24 +204,27 @@ def export() -> None:
     if test_rows_path().exists() and not pd.read_parquet(test_rows_path()).equals(out):
         raise SystemExit("These test applications differ from the ones TabPFN-4 was scored on, so the saved TabPFN-4 scores don't fit "
                          "them. Rebuild the HMDA table with `make hmda-data`.")  # fmt: skip
-    for n in (SMALL, ds.n_train):
+    for n in (TINY, SMALL, ds.n_train):
         rid = lgbm.hmda_rid(TASK, n, SEED)
         runlog.save_scores(rid, np.load(lgbm.hmda_score_path(rid, "test"))[at])
     out.to_parquet(test_rows_path(), index=False)
 
 
 def compare(reps: int = 2000) -> pd.DataFrame:
-    """AP and decisions called right at 1M and full, the gain, and TabPFN-4 minus LightGBM.
+    """AP and decisions called right at 100k, 1M and full, the gains, and TabPFN-4 minus LightGBM.
+
+    Quantities: the value at each size; "gain" is full minus 1M, "gain from 100k" is 1M minus 100k.
 
     Test rows are resampled, the same draw for every model. One seed per fit, so the intervals do not
     include how much a result moves with the seed."""
     test = pd.read_parquet(test_rows_path())
     y = test.y.to_numpy(dtype=float)
-    sizes = {"1M": SMALL, "full": full_size()}
+    sizes = {"100k": TINY, "1M": SMALL, "full": full_size()}
     preds = {}
     for size, n in sizes.items():
         for model, rid in (("lightgbm", lgbm.hmda_rid(TASK, n, SEED)), ("tabpfn-v4", run_id(n))):
             preds[model, size] = metrics.hmda_model(TASK, runlog.load_scores(rid), y)
+    sizes_q = (*sizes, "gain", "gain from 100k")
     stats = {k: metrics.denial_stats(config.HMDA_REVIEW_SHARES)[k] for k in ("ap", "accuracy@0.5", "precision@0.1", "reviews_to_catch_0.8")}
     masks = {"all": np.ones(len(y)), "small_lender": test.small_lender.to_numpy(dtype=float)}
 
@@ -231,11 +234,14 @@ def compare(reps: int = 2000) -> pd.DataFrame:
             for name, f in stats.items():
                 v = {k: f(p, w * masks[seg]) for k, p in preds.items()}
                 for m in ("lightgbm", "tabpfn-v4"):
-                    out[seg, name, m, "1M"], out[seg, name, m, "full"] = v[m, "1M"], v[m, "full"]
+                    for q in sizes:
+                        out[seg, name, m, q] = v[m, q]
                     out[seg, name, m, "gain"] = v[m, "full"] - v[m, "1M"]
-                for q in ("1M", "full", "gain"):
+                    out[seg, name, m, "gain from 100k"] = v[m, "1M"] - v[m, "100k"]
+                for q in sizes_q:
                     out[seg, name, "tabpfn-v4 minus lightgbm", q] = out[seg, name, "tabpfn-v4", q] - out[seg, name, "lightgbm", q]
                 out[seg, name, "tabpfn-v4 minus lightgbm", "1M against full"] = v["tabpfn-v4", "1M"] - v["lightgbm", "full"]
+                out[seg, name, "tabpfn-v4 minus lightgbm", "100k against 1M"] = v["tabpfn-v4", "100k"] - v["lightgbm", "1M"]
         return out
 
     point, rng = values(np.ones(len(y))), np.random.default_rng(0)

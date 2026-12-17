@@ -61,6 +61,10 @@ def test_headline_claims(docs, cmp, runs):
     assert (f"{s[V4, '1M']:.3f} against {s[LG, 'full']:.3f} at small lenders, and a narrow {a[V4, '1M']:.3f} against "
             f"{a[LG, 'full']:.3f} across all applicants") in text  # fmt: skip
     assert f"rises to {s[V4, 'full']:.3f} at small lenders and {a[V4, 'full']:.3f} across all applicants" in text
+    assert f"from {v['small_lender', 'ap', V4, '100k']:.3f} with 100,000 rows to {s[V4, '1M']:.3f} with 1 million" in text
+    g100 = {seg: v[seg, 'ap', V4, 'gain from 100k'] for seg in ('small_lender', 'all')}
+    assert f"From 100,000 to 1 million rows it rose by {g100['small_lender']:.3f} and {g100['all']:.3f}." in text
+    assert all(cmp.lo[seg, 'ap', V4, 'gain from 100k'] > 0 for seg in g100)
     assert cmp.lo["small_lender", "ap", DIFF, "1M against full"] > cmp.hi["all", "ap", DIFF, "1M against full"]
     at = {q: 100 * v["small_lender", "precision@0.1", V4, q] for q in SIZES}
     assert (f"At small lenders, {at['full']:.0f} in 100 of those had really been denied when TabPFN-4 saw all 7 million rows, "
@@ -101,10 +105,12 @@ def test_appendix_ranges(docs, cmp):
     names = {"all": "All applicants", "small_lender": "Small lenders"}
     for seg, who in names.items():
         for m, model in ((V4, "TabPFN-4"), (LG, "LightGBM")):
-            row = [f"{cmp.value[seg, 'ap', m, q]:.3f}" for q in SIZES]
-            assert f"| {who} | {model} | {row[0]} | {row[1]} | {spread(cmp.loc[(seg, 'ap', m, 'gain')])} |" in text
-    for label, q in (("Both at 1M rows", "1M"), ("Both at full size", "full"), ("TabPFN-4 at 1M, LightGBM at full size", "1M against full"),
-                     ("TabPFN-4's gain minus LightGBM's gain", "gain")):  # fmt: skip
+            row = [f"{cmp.value[seg, 'ap', m, q]:.3f}" for q in ("100k", *SIZES)]
+            assert (f"| {who} | {model} | {' | '.join(row)} | {spread(cmp.loc[(seg, 'ap', m, 'gain from 100k')])} "
+                    f"| {spread(cmp.loc[(seg, 'ap', m, 'gain')])} |") in text  # fmt: skip
+    for label, q in (("Both at 100k rows", "100k"), ("Both at 1M rows", "1M"), ("Both at full size", "full"),
+                     ("TabPFN-4 at 100k, LightGBM at 1M", "100k against 1M"), ("TabPFN-4 at 1M, LightGBM at full size", "1M against full"),
+                     ("TabPFN-4's gain minus LightGBM's, 100k to 1M", "gain from 100k"), ("TabPFN-4's gain minus LightGBM's, 1M to full", "gain")):  # fmt: skip
         assert f"| {label} | " + " | ".join(spread(cmp.loc[(s, "ap", DIFF, q)]) for s in names) + " |" in text
     for m, model in ((V4, "TabPFN-4"), (LG, "LightGBM")):
         a, b = (100 * cmp.value["small_lender", "precision@0.1", m, q] for q in SIZES)
@@ -115,20 +121,27 @@ def test_appendix_ranges(docs, cmp):
 
 def test_run_details(docs):
     text = docs["APPENDIX.md"]
-    full, small = (json.loads((R / "runs" / f"hmda_denial-denial-tabpfn-v4-n{n}-s0.json").read_text()) for n in (SIZES["full"], SIZES["1M"]))
-    prep = [r["server_time"]["fit"]["train_set_transform_s"] for r in (full, small)]
-    pred = [r["server_time"]["predict"][0]["predict_s"] for r in (full, small)]
-    assert f"| Server time, preparing the training rows | {prep[0]:.1f} s | {prep[1]:.1f} s |" in text
-    assert f"| Server time, prediction | {pred[0]:.1f} s | {pred[1]:.1f} s |" in text
-    assert f"| Total time seen from the laptop, with upload | {full['time']['total_s']:.0f} s | {small['time']['total_s']:.0f} s |" in text
-    assert f"| Tokens charged | {full['tokens_charged']:,} | {small['tokens_charged']:,} |" in text
-    assert f"| Training rows used, according to the server | {full['rows_check']} | {small['rows_check']} |" in text
-    assert f"| Fit job ID | `{full['server_fit_id']}` | `{small['server_fit_id']}` |" in text
-    assert f"| Prediction job ID | `{full['server_predict_id']}` | `{small['server_predict_id']}` |" in text
+    three = [json.loads((R / "runs" / f"hmda_denial-denial-tabpfn-v4-n{n}-s0.json").read_text()) for n in (SIZES["full"], SIZES["1M"], 100_000)]
+    full, small = three[:2]
+    prep = [r["server_time"]["fit"]["train_set_transform_s"] for r in three]
+    pred = [r["server_time"]["predict"][0]["predict_s"] for r in three]
+
+    def row(label, f):
+        return f"| {label} | " + " | ".join(f(r) for r in three) + " |"
+
+    assert row("Training rows sent", lambda r: f"{r['n_train']:,}") in text
+    assert row("Server time, preparing the training rows", lambda r: f"{r['server_time']['fit']['train_set_transform_s']:.1f} s") in text
+    assert row("Server time, prediction", lambda r: f"{r['server_time']['predict'][0]['predict_s']:.1f} s") in text
+    assert row("Total time seen from the laptop, with upload", lambda r: f"{r['time']['total_s']:.0f} s") in text
+    assert row("Tokens quoted beforehand", lambda r: f"{r['tokens_quoted']:,}") in text
+    assert row("Tokens charged", lambda r: f"{r['tokens_charged']:,}") in text
+    assert row("Training rows used, according to the server", lambda r: r["rows_check"]) in text
+    assert row("Fit job ID", lambda r: f"`{r['server_fit_id']}`") in text
+    assert row("Prediction job ID", lambda r: f"`{r['server_predict_id']}`") in text
+    assert f"Together they were charged {sum(r['tokens_charged'] for r in three):,} tokens" in text
     ratio = full["n_train"] / small["n_train"]
     assert f"Prediction took {pred[0] / pred[1]:.1f} times as long for {ratio:.1f} times as many rows" in text
     assert f"Preparing the training rows took {prep[0] / prep[1]:.1f} times as long" in text
-    assert f"{full['tokens_charged'] + small['tokens_charged']:,} tokens" in text
     assert f"charged {full['tokens_charged']:,} API tokens" in docs["README.md"]
 
 

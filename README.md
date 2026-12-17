@@ -9,7 +9,7 @@ On a score where 1.0 is perfect, that is 0.730 against 0.700 at small lenders, a
 ![Two line charts of average precision against training rows. TabPFN-4 is above LightGBM at 1 million and at 7 million rows, with a much wider gap for applicants at small lenders.](plots/hmda_denial_ap.png)
 
 - **TabPFN-4 beat LightGBM at both sizes we tested,** and by most at small lenders.
-- **More rows still help TabPFN-4.** With all 7 million, its score rises to 0.769 at small lenders and 0.869 across all applicants.
+- **More rows still help TabPFN-4.** At small lenders its score goes from 0.659 with 100,000 rows to 0.730 with 1 million. With all 7 million, its score rises to 0.769 at small lenders and 0.869 across all applicants.
 - **Three cautions.** LightGBM gains *more* from the extra rows than TabPFN-4 does. TabPFN-4 was run only once per size. LightGBM was not tuned further, and tuning could narrow the gap.
 
 The mortgage data is real and public, but its labels are lenders' decisions. They don't say whether a borrower would have repaid, or whether a decision was fair.
@@ -56,14 +56,14 @@ That may be why small lenders gain most. A lender with 700 examples in the full 
 
 ## A rule of thumb
 
-**If the cases you care about are spread over many small groups, test more rows. If only the overall average matters, 1 million rows may already be close.** Here the ranking score rose by 0.039 for small lenders and by 0.009 overall. This comes from one dataset, so treat it as something to check on your own data.
+**If the cases you care about are spread over many small groups, test more rows. If only the overall average matters, 1 million rows may already be close.** Here, going from 1 million to 7 million rows, the ranking score rose by 0.039 for small lenders and by 0.009 overall. From 100,000 to 1 million rows it rose by 0.072 and 0.019. This comes from one dataset, so treat it as something to check on your own data.
 
 ## Where more rows didn't help much
 
 - **Overall yes/no calls.** Going from 1 million to 7 million rows gave TabPFN-4 only 0.4 more right answers per 100. On this measure, TabPFN-4 with 1 million rows and LightGBM with 7 million are too close to separate.
 - **TabPFN-4's edge shrinks as rows are added.** LightGBM starts lower and catches up part of the way. With small lenders, the lead in ranking score goes from 0.086 at 1 million rows to 0.069 at 7 million.
 - **Spotting money laundering, with LightGBM.** Past about 3 million example transfers, more rows brought no measurable gain. The next section has the details.
-- **Cost.** Each TabPFN-4 run was charged 2,416,084 API tokens. LightGBM trained on all 7 million rows on a laptop in under 20 minutes.
+- **Cost.** Each TabPFN-4 run with 1 million rows or more was charged 2,416,084 API tokens, against 93,839 with 100,000 rows. The monthly allowance is 5,000,000. LightGBM trained on all 7 million rows on a laptop in under 20 minutes.
 
 ## What the model can see matters too
 

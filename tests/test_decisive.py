@@ -83,8 +83,9 @@ def test_comparison_puts_both_models_on_the_same_rows(setup, monkeypatch):
     server_says(monkeypatch, {"status": "completed"})
     monkeypatch.setattr(Fake, "_last_meta", {})
     monkeypatch.setattr(lgbm, "HMDA_MAX_TREES", {"denial": 20, "rate": 20})
-    lgbm.run_hmda(hmda.table_path(), "denial", [1000, config.FULL], [0], memory_gb=0.5)
-    for n in (config.FULL, 1000):
+    monkeypatch.setattr(decisive, "TINY", 500)
+    lgbm.run_hmda(hmda.table_path(), "denial", [500, 1000, config.FULL], [0], memory_gb=0.5)
+    for n in (config.FULL, 1000, 500):
         decisive.run(setup, n, 1000)
     decisive.export()
     monkeypatch.setattr(config, "DATA", config.DATA / "gone")  # the comparison needs only results/

@@ -217,12 +217,12 @@ def hmda_section() -> list[str]:
 
 
 def tabpfn_section() -> list[str]:
-    """HMDA denial, TabPFN-4 at full size against 1M rows, next to LightGBM. One seed per fit."""
+    """HMDA denial, TabPFN-4 at 100k rows, 1M rows and full size, next to LightGBM. One seed per fit."""
     r = config.RESULTS
     t = pd.read_csv(r / "hmda_tabpfn_vs_lightgbm.csv")
     runs = pd.read_csv(r / "runs.csv", low_memory=False)
-    runs = runs[(runs.dataset == "hmda_denial") & (runs.model == "tabpfn-v4") & (runs.seed == 0)].set_index("is_full")
-    full, small = runs.loc[True], runs.loc[False]
+    runs = runs[(runs.dataset == "hmda_denial") & (runs.model == "tabpfn-v4") & (runs.seed == 0)]
+    full, small = runs[runs.is_full].iloc[0], runs[runs.n_train == 1_000_000].iloc[0]
     sec = "server_time.fit.train_set_transform_s"
     pred = {k: json.loads((r / "runs" / f"{v.run_id}.json").read_text())["server_time"]["predict"][0]["predict_s"]
             for k, v in (("full", full), ("1M", small))}  # fmt: skip
@@ -234,24 +234,26 @@ def tabpfn_section() -> list[str]:
         return f"{_signed(x.value, _ap)} (95% CI {_signed(x.lo, _ap)} to {_signed(x.hi, _ap)})"
 
     lines = [
-        "# Recorded findings: TabPFN-4 on HMDA denial, full size against 1M rows",
+        "# Recorded findings: TabPFN-4 on HMDA denial at 100k rows, 1M rows and full size",
         "",
         f"One fit per size, seed 0, on the same {_n(t.test_rows.iloc[0])} test applications as LightGBM with seed 0. Intervals "
         "are 95% bootstrap intervals over test applications. They do not cover how much a result moves with the seed. "
         "`hmda_tabpfn_vs_lightgbm.csv`, metric `ap`.",
         "",
-        "| AP | Model | 1M rows | Full size | Gain from 1M to full |",
-        "|---|---|---|---|---|",
+        "| AP | Model | 100k rows | 1M rows | Full size | Gain from 100k to 1M | Gain from 1M to full |",
+        "|---|---|---|---|---|---|---|",
     ]
     for seg, label in (("all", "All applications"), ("small_lender", "Small lenders")):
         for m, name in (("tabpfn-v4", "TabPFN-4"), ("lightgbm", "LightGBM")):
-            lines.append(f"| {label} | {name} | {get(seg, m, '1M').value:.3f} | {get(seg, m, 'full').value:.3f} | {ci(get(seg, m, 'gain'))} |")
+            lines.append(f"| {label} | {name} | {get(seg, m, '100k').value:.3f} | {get(seg, m, '1M').value:.3f} | {get(seg, m, 'full').value:.3f} "
+                         f"| {ci(get(seg, m, 'gain from 100k'))} | {ci(get(seg, m, 'gain'))} |")  # fmt: skip
     lines.append("")
     for seg, label in (("all", "All applications"), ("small_lender", "Small lenders")):
         d = "tabpfn-v4 minus lightgbm"
-        lines.append(f"- {label}, TabPFN-4 minus LightGBM: at 1M {ci(get(seg, d, '1M'))}, at full size {ci(get(seg, d, 'full'))}. "
-                     f"TabPFN-4 at 1M rows minus LightGBM at full size: {ci(get(seg, d, '1M against full'))}. "
-                     f"Difference between the two gains: {ci(get(seg, d, 'gain'))}.")  # fmt: skip
+        lines.append(f"- {label}, TabPFN-4 minus LightGBM: at 100k {ci(get(seg, d, '100k'))}, at 1M {ci(get(seg, d, '1M'))}, "
+                     f"at full size {ci(get(seg, d, 'full'))}. TabPFN-4 at 100k rows minus LightGBM at 1M: {ci(get(seg, d, '100k against 1M'))}. "
+                     f"TabPFN-4 at 1M rows minus LightGBM at full size: {ci(get(seg, d, '1M against full'))}. Difference between "
+                     f"the two gains, 100k to 1M: {ci(get(seg, d, 'gain from 100k'))}; 1M to full: {ci(get(seg, d, 'gain'))}.")  # fmt: skip
     lines += [
         f"- The server does not report how many training rows it used (`rows_check`: {full.rows_check}). Its settings for the "
         f"run list no row subsampling. The full-size prediction took {pred['full']:.0f} s of server time against "

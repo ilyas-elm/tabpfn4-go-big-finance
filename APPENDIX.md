@@ -4,20 +4,21 @@ Numbers come from the CSV files in [results](results). The README's numbers, and
 
 ## The TabPFN-4 runs
 
-HMDA denial, seed 0, 100,000 test rows, 41 input columns, 14 December 2026. Source: [results/runs.csv](results/runs.csv) and the two `tabpfn-v4` files in [results/runs](results/runs).
+HMDA denial, seed 0, 100,000 test rows, 41 input columns. Full size and 1M rows ran on 14 December 2026, 100k rows on 17 December. Source: [results/runs.csv](results/runs.csv) and the three `tabpfn-v4` files in [results/runs](results/runs).
 
-| | Full size | 1M rows |
-|---|---|---|
-| Training rows sent | 6,996,607 | 1,000,000 |
-| Server time, preparing the training rows | 180.7 s | 26.4 s |
-| Server time, prediction | 712.2 s | 74.4 s |
-| Total time seen from the laptop, with upload | 927 s | 113 s |
-| Tokens charged | 2,416,084 | 2,416,084 |
-| Training rows used, according to the server | not reported | not reported |
-| Fit job ID | `01a27650-0847-7613-b834-622667282348` | `01a2765d-f6f0-7c42-a2f0-538f5cd597fc` |
-| Prediction job ID | `01a27652-f153-7f51-9d0f-777b5eea1f4d` | `01a2765e-6988-7b10-969e-92467573f020` |
+| | Full size | 1M rows | 100k rows |
+|---|---|---|---|
+| Training rows sent | 6,996,607 | 1,000,000 | 100,000 |
+| Server time, preparing the training rows | 180.7 s | 26.4 s | 4.1 s |
+| Server time, prediction | 712.2 s | 74.4 s | 8.9 s |
+| Total time seen from the laptop, with upload | 927 s | 113 s | 23 s |
+| Tokens quoted beforehand | 2,416,084 | 2,416,084 | 93,805 |
+| Tokens charged | 2,416,084 | 2,416,084 | 93,839 |
+| Training rows used, according to the server | not reported | not reported | not reported |
+| Fit job ID | `01a27650-0847-7613-b834-622667282348` | `01a2765d-f6f0-7c42-a2f0-538f5cd597fc` | `01a28623-00c5-7f81-9b76-0b41b76657d3` |
+| Prediction job ID | `01a27652-f153-7f51-9d0f-777b5eea1f4d` | `01a2765e-6988-7b10-969e-92467573f020` | `01a28623-1f61-7fd2-8701-d50876ff6334` |
 
-Both runs used `tabpfn-client` 0.11.5, model file `tabpfn-v4-20261116`, 4 estimators and otherwise default settings, with the 27 category columns declared as categories. Each was one fit and one prediction request. Together they were charged 4,832,168 tokens, which matches the account's usage figure afterwards.
+All three used `tabpfn-client` 0.11.5, model file `tabpfn-v4-20261116`, 4 estimators and otherwise default settings, with the 27 category columns declared as categories. Each was one fit and one prediction request. Together they were charged 4,926,007 tokens, which matches the account's usage figure afterwards.
 
 ### Did the server use all 7 million rows?
 
@@ -33,19 +34,22 @@ This fits with far more than 1 million rows being used. It does not prove that e
 
 95% ranges from 2,000 bootstrap resamples of the 100,000 test applications, with the same resample for every model. They cover the luck of which applications were tested. They do **not** cover how much a result moves with the seed. Source: [results/hmda_tabpfn_vs_lightgbm.csv](results/hmda_tabpfn_vs_lightgbm.csv), which also has the ranges for every other number in the README tables.
 
-| AP | Model | 1M rows | Full size | Gain |
-|---|---|---|---|---|
-| All applicants | TabPFN-4 | 0.860 | 0.869 | +0.009 (+0.008 to +0.010) |
-| All applicants | LightGBM | 0.836 | 0.856 | +0.020 (+0.019 to +0.021) |
-| Small lenders | TabPFN-4 | 0.730 | 0.769 | +0.039 (+0.031 to +0.047) |
-| Small lenders | LightGBM | 0.644 | 0.700 | +0.056 (+0.046 to +0.064) |
+| AP | Model | 100k rows | 1M rows | Full size | Gain, 100k to 1M | Gain, 1M to full |
+|---|---|---|---|---|---|---|
+| All applicants | TabPFN-4 | 0.841 | 0.860 | 0.869 | +0.019 (+0.018 to +0.020) | +0.009 (+0.008 to +0.010) |
+| All applicants | LightGBM | 0.803 | 0.836 | 0.856 | +0.033 (+0.031 to +0.035) | +0.020 (+0.019 to +0.021) |
+| Small lenders | TabPFN-4 | 0.659 | 0.730 | 0.769 | +0.072 (+0.061 to +0.082) | +0.039 (+0.031 to +0.047) |
+| Small lenders | LightGBM | 0.589 | 0.644 | 0.700 | +0.055 (+0.046 to +0.065) | +0.056 (+0.046 to +0.064) |
 
 | TabPFN-4 minus LightGBM, AP | All applicants | Small lenders |
 |---|---|---|
+| Both at 100k rows | +0.038 (+0.037 to +0.040) | +0.069 (+0.058 to +0.080) |
 | Both at 1M rows | +0.024 (+0.023 to +0.026) | +0.086 (+0.074 to +0.098) |
 | Both at full size | +0.014 (+0.012 to +0.015) | +0.069 (+0.059 to +0.079) |
+| TabPFN-4 at 100k, LightGBM at 1M | +0.005 (+0.004 to +0.007) | +0.014 (+0.004 to +0.024) |
 | TabPFN-4 at 1M, LightGBM at full size | +0.004 (+0.003 to +0.006) | +0.030 (+0.021 to +0.039) |
-| TabPFN-4's gain minus LightGBM's gain | −0.011 (−0.012 to −0.010) | −0.017 (−0.027 to −0.007) |
+| TabPFN-4's gain minus LightGBM's, 100k to 1M | −0.014 (−0.016 to −0.012) | +0.017 (+0.005 to +0.029) |
+| TabPFN-4's gain minus LightGBM's, 1M to full | −0.011 (−0.012 to −0.010) | −0.017 (−0.027 to −0.007) |
 
 | Small lenders, denied among the 10% rated riskiest | 1M rows | Full size | Gain in points |
 |---|---|---|---|
@@ -65,7 +69,7 @@ AP depends on how common denials are, so AP levels should not be compared betwee
 - **Training sets:** nested random subsets of 100k, 300k, 1M, 3M and all rows. For a given seed, both models get the same rows.
 - **Never read:** race, ethnicity, sex, age, and the minority share of the census tract.
 - **Left out because they depend on the outcome:** interest rate, rate spread, costs, fees, points, lender credits, high-cost status, purchaser, who the loan is payable to, property value and combined loan-to-value ratio. Denial reasons are never used. Reasons per field are in [src/gobig/hmda.py](src/gobig/hmda.py).
-- **Copies:** 611 of the 100,000 test applications have an identical twin among the training rows. Without them, no AP changes by more than 0.0011 and the conclusions are the same: [results/hmda_duplicate_check.csv](results/hmda_duplicate_check.csv).
+- **Copies:** 611 of the 100,000 test applications have an identical twin among the training rows. Without them, no AP changes by more than 0.0013 and the conclusions are the same: [results/hmda_duplicate_check.csv](results/hmda_duplicate_check.csv).
 
 ## Baseline: LightGBM
 
