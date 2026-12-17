@@ -113,3 +113,14 @@ def test_every_planned_run_matches_a_lightgbm_run_and_the_locked_test_sets():
         light = lgbm.rid_for("test", j["rows"], j["seed"], "sender_view") if t == "samld" else lgbm.hmda_rid(t.removeprefix("hmda_"), j["rows"], j["seed"])
         assert runlog.exists(light) and sweep.read(light)["n_test"] == prices.TEST_ROWS[t], light
         assert sweep.read(light)["n_features"] == sweep.columns(t)
+
+
+def test_check_only_never_starts_a_run(project, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["sweep", "next"])
+    monkeypatch.setattr(api, "load_token", lambda: None)
+    monkeypatch.setattr(sweep, "next_run", lambda day: pytest.fail("a run was started"))
+    (config.DATA / "state").mkdir(exist_ok=True)
+    sweep.check_only().touch()
+    with pytest.raises(SystemExit, match="CHECK ONLY"):
+        sweep.main()
+    assert Fake.fits == 0

@@ -87,13 +87,16 @@ def price(j: dict) -> int:
 
 
 def check() -> None:
+    u = api.usage_numbers()
+    print("usage reply, every field:", json.dumps(u, default=str))
     print("limits reported by the server:")
-    for k, (cap, used, reset) in limits(api.usage_numbers()).items():
+    for k, (cap, used, reset) in limits(u).items():
         print(f"  {k}: {used:,} of {cap:,} tokens used, {cap - used:,} left, resets {reset}")
     quoted = [j | {"tokens": price(j)} for j in jobs() if not runlog.exists(j["rid"])]
     for j in quoted:
         print(f"  {j['tokens']:>9,}  {j['rid']}  ({j['step']})")
     print(f"  {sum(j['tokens'] for j in quoted):>9,}  all {len(quoted)} runs still to do", flush=True)
+
 
 
 # --- One run --------------------------------------------------------------------
@@ -223,6 +226,10 @@ def reason_to_stop(j: dict, record: dict) -> str | None:
 RAN, FULL_DAY, ALL_DONE, NETWORK = 0, 10, 20, 30  # exit codes of `next`; anything else is a reason to pause
 
 
+def check_only() -> Path:
+    return config.DATA / "state" / "check_only"
+
+
 def utc_now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
@@ -293,6 +300,9 @@ def main() -> None:
     if a.step == "run":
         return hold(a.last_day)
     try:
+        if check_only().exists():  # while this file exists no run can start, whatever the limits say
+            check()
+            sys.exit("CHECK ONLY: nothing was sent.")
         if a.step == "check":
             check()
             left_today()  # a limit besides the daily one is reported here, before anything else
