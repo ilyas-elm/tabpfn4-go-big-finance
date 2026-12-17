@@ -24,29 +24,16 @@ TEST_ROWS = {"samld": SAMLD_POSITIVES + config.SAMLD_TEST_NEGATIVES, "hmda_denia
 DENIAL, RATE, SAMLD = "hmda_denial", "hmda_rate", "samld"
 SMALL_SIZES = (100_000, 300_000)
 # (step, task, model, training rows, seed), in order of priority; 0 means full size. HMDA denial with
-# TabPFN-4 at full size and at 1M rows, seed 0, was run on 2026-12-14. Each day takes the first runs in
-# this list that still fit. The extra HMDA seed starts with 1M rows, not full size: there the seed also
-# changes which rows are used, and that run carries the headline.
+# TabPFN-4 at full size and at 1M rows, seed 0, was run on 2026-12-14. The 100k run uses what the monthly
+# limit leaves; the others start only if Prior Labs raises that limit, and none after LAST_RUN_DAY.
 PLAN = [
-    ("1. TabPFN-3.5 on denial", DENIAL, "v3.5", 1_000_000, 0),
+    ("1. Denial, 100k rows", DENIAL, "v4", 100_000, 0),
     ("2. Interest rate, full vs 1M", RATE, "v4", 0, 0),
     ("2. Interest rate, full vs 1M", RATE, "v4", 1_000_000, 0),
     ("3. SAML-D, full vs 1M", SAMLD, "v4", 0, 0),
     ("3. SAML-D, full vs 1M", SAMLD, "v4", 1_000_000, 0),
-    ("4. HMDA curves", DENIAL, "v4", 3_000_000, 0),
-    ("4. HMDA curves", RATE, "v4", 3_000_000, 0),
-    ("5. SAML-D curve", SAMLD, "v4", 3_000_000, 0),
-    ("4. HMDA curves", RATE, "v3.5", 1_000_000, 0),
-    *[("4. HMDA curves", t, m, n, 0) for m in ("v4", "v3.5") for t in (DENIAL, RATE) for n in SMALL_SIZES],
-    ("5. SAML-D curve", SAMLD, "v4", 100_000, 0),
-    ("5. SAML-D curve", SAMLD, "v4", 300_000, 0),
-    ("5. SAML-D curve", SAMLD, "v3.5", 100_000, 0),
-    ("5. SAML-D curve", SAMLD, "v3.5", 1_000_000, 0),
-    ("6. Extra seeds", DENIAL, "v4", 1_000_000, 1),
-    ("5. SAML-D curve", SAMLD, "v3.5", 300_000, 0),  # only where it fits: it must not push out the run above
-    ("6. Extra seeds", DENIAL, "v4", 0, 1),
-    ("6. Extra seeds", SAMLD, "v4", 1_000_000, 1),
 ]  # fmt: skip
+LAST_RUN_DAY = "2026-12-20"  # UTC
 DAILY_TOKENS = 5_000_000
 COST_TRAIN = (100_000, 300_000, 1_000_000, 3_000_000, FULL_ROWS["samld"])
 COST_TEST = (10_000, 100_000, 300_000, 1_000_000)

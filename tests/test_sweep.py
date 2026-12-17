@@ -12,10 +12,13 @@ from test_hmda import table  # noqa: F401
 DAY = "2026-12-18 00:00:00 UTC"
 
 
-def usage(used=0, monthly=None):
+MONTH = "2027-01-01 00:00:00 UTC"
+
+
+def usage(used=0, monthly=None, monthly_used=4_832_168):
     u = {"daily_token_limit": 5_000_000, "daily_tokens_used": used, "daily_reset_time": DAY,
          "usage_limit": 5_000_000, "current_usage": used, "reset_time": DAY}  # fmt: skip
-    return u | ({"monthly_token_limit": monthly, "monthly_tokens_used": 4_832_168, "monthly_reset_time": "2027-01-01 00:00:00 UTC"} if monthly else {})
+    return u | ({"monthly_token_limit": monthly, "monthly_tokens_used": monthly_used, "monthly_reset_time": MONTH} if monthly else {})
 
 
 @pytest.fixture
@@ -26,7 +29,8 @@ def project(table, client, monkeypatch, tmp_path):  # noqa: F811
     monkeypatch.setattr(config, "HMDA_TEST_ROWS", {"denial": 200, "rate": 150})
     full = {f"hmda_{t}": hmda.Hmda(hmda.table_path(), t, memory_gb=0.5).n_train for t in hmda.TASKS}
     monkeypatch.setattr(prices, "FULL_ROWS", prices.FULL_ROWS | full)
-    monkeypatch.setattr(prices, "PLAN", [("2", "hmda_rate", "v4", 0, 0), ("2", "hmda_rate", "v4", 1000, 0), ("1", "hmda_denial", "v3.5", 1000, 0)])
+    monkeypatch.setattr(prices, "PLAN", [("2", "hmda_rate", "v4", 0, 0), ("2", "hmda_rate", "v4", 1000, 0), ("1", "hmda_denial", "v4", 100, 0)])
+    monkeypatch.setattr(prices, "LAST_RUN_DAY", "2099-01-01")
     monkeypatch.setattr(api, "usage_numbers", usage)
     monkeypatch.setattr(sweep, "price", lambda j: 1000)
     monkeypatch.setattr(sweep, "SMALL", 1000)
@@ -36,17 +40,29 @@ def project(table, client, monkeypatch, tmp_path):  # noqa: F811
     return full
 
 
-def test_any_limit_besides_the_daily_one_stops_before_sending(project, monkeypatch):
+def test_what_is_left_is_the_tighter_of_the_daily_and_monthly_limits(project, monkeypatch):
     assert sweep.left_today() == 5_000_000
-    # What the server answered on 2026-12-14: the 'current' limit resets with the month, not the day.
-    real = usage(2_416_084, monthly=5_000_000) | {"reset_time": "2027-01-01 00:00:00 UTC"}
-    assert set(sweep.other_caps(sweep.limits(real))) == {"monthly", "current"}
+    # What the server answered on 2026-12-17: the 'current' limit is the monthly one.
+    real = usage(0, monthly=5_000_000) | {"current_usage": 4_832_168, "reset_time": MONTH}
     monkeypatch.setattr(api, "usage_numbers", lambda: real)
-    with pytest.raises(SystemExit, match="monthly.*Nothing was sent"):
-        sweep.next_run("2099-01-01")
-    assert Fake.fits == 0
+    assert sweep.other_caps(sweep.limits(real)) == {} and sweep.left_today() == 167_832
+    monkeypatch.setattr(api, "usage_numbers", lambda: usage(4_000_000, monthly=40_000_000, monthly_used=0) | {"current_usage": 0, "usage_limit": 40_000_000, "reset_time": MONTH})
+    assert sweep.left_today() == 1_000_000  # a raised monthly limit still leaves the daily one
     monkeypatch.setattr(api, "usage_numbers", lambda: usage() | {"monthly_token_limit": -1})  # -1 means no limit
     assert sweep.left_today() == 5_000_000
+
+
+def test_a_limit_the_plan_does_not_know_stops_before_sending(project, monkeypatch):
+    odd = usage(0, monthly=5_000_000) | {"usage_limit": 1_000_000, "current_usage": 0, "reset_time": "2026-12-25 00:00:00 UTC"}
+    monkeypatch.setattr(api, "usage_numbers", lambda: odd)
+    with pytest.raises(SystemExit, match="besides the daily and the monthly.*Nothing was sent"):
+        sweep.next_run("2099-01-01")
+    assert Fake.fits == 0
+
+
+def test_no_run_starts_after_the_last_day(project, monkeypatch):
+    monkeypatch.setattr(prices, "LAST_RUN_DAY", "2000-01-01")
+    assert sweep.next_run("2099-01-01") == sweep.ALL_DONE and Fake.fits == 0
 
 
 def test_queue_runs_the_plan_in_order_and_saves_what_is_needed(project, monkeypatch):

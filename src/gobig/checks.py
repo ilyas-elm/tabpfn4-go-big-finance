@@ -7,7 +7,7 @@ gain      1M -> full for each feature set, and 3M -> full, with bootstrap interv
 testsize  how many negatives must the API test set hold for its AP to match the whole window?
 curve     every model's metrics by training size, seed mean and range (from the run log, no data needed).
 
-`leak` and `gain` also take --model tabpfn-v4 (or tabpfn-v3.5) once those runs exist.
+`leak` and `gain` also take --model tabpfn-v4 once those runs exist.
 """
 
 from __future__ import annotations
@@ -240,7 +240,7 @@ def main() -> None:
     p.add_argument("check", choices=["workload", "rule", "leak", "gain", "testsize", "curve"])
     p.add_argument("--features", type=Path, default=config.DATA / "samld" / "features")
     p.add_argument("--reps", type=int, default=1000)
-    p.add_argument("--model", default="lightgbm", help="lightgbm, tabpfn-v4 or tabpfn-v3.5 (leak and gain only)")
+    p.add_argument("--model", default="lightgbm", help="lightgbm or tabpfn-v4 (leak and gain only)")
     a = p.parse_args()
     if a.check == "curve":
         curve()

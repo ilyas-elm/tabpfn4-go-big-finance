@@ -1,4 +1,4 @@
-"""Every paid TabPFN run of the project, in the order of prices.PLAN, inside the API's daily token limit.
+"""Every paid TabPFN run of the project, in the order of prices.PLAN, inside the API's daily and monthly token limits.
 
     python -m gobig.sweep check    free: what the server says is left, and the price of every run
     python -m gobig.sweep run      the runs: each day takes the first ones that fit, then waits for midnight UTC
@@ -7,7 +7,7 @@
 process, so a crash loses neither the token nor a run: one that was already submitted is picked up without
 paying again. Finished runs are skipped. It pauses, with nothing more sent, when
 
-- the server reports any limit besides the daily one, such as a monthly one;
+- the server reports a limit besides the daily and the monthly one;
 - the server says it used fewer training rows than were sent;
 - a run at 1M rows or more scores worse than LightGBM does with 100k rows;
 - full size gains nothing measurable over 1M rows and its prediction took about as long;
@@ -59,20 +59,22 @@ def limits(u: dict) -> dict[str, tuple[int, int, str]]:
 
 
 def other_caps(lim: dict) -> dict:
-    """Limits besides the daily one. The reply's 'current' limit counts as daily only if it resets with it."""
-    daily = lim.get("daily")
-    return {k: v for k, v in lim.items() if k != "daily" and not (k == "current" and daily and v[2] == daily[2])}
+    """Limits besides the daily and the monthly one. The reply's 'current' limit is one of those two when it matches it."""
+    known = [lim[k] for k in ("daily", "monthly") if k in lim]
+    return {k: v for k, v in lim.items() if k not in ("daily", "monthly") and v not in known}
 
 
 def left_today() -> int:
-    """Tokens left today; stops everything if the server reports a limit the plan does not know about."""
+    """Tokens that can still be spent today: the smaller of what the daily and the monthly limit leave.
+
+    Stops everything if the server reports a limit the plan does not know about."""
     lim = limits(api.usage_numbers())
     if other_caps(lim):
-        raise SystemExit("STOP: the server reports more than a daily limit: " + "; ".join(
+        raise SystemExit("STOP: the server reports a limit besides the daily and the monthly one: " + "; ".join(
             f"{k}: {used:,} of {cap:,} used, resets {reset}" for k, (cap, used, reset) in other_caps(lim).items()) + ". Nothing was sent.")  # fmt: skip
     if "daily" not in lim:
         raise SystemExit("STOP: the server reports no daily limit. Nothing was sent.")
-    return lim["daily"][0] - lim["daily"][1]
+    return min(cap - used for cap, used, _ in lim.values())
 
 
 def columns(task: str) -> int:
@@ -236,6 +238,7 @@ def utc_now() -> dt.datetime:
 
 def next_run(last_day: str) -> int:
     """One step of the queue: the first run of the plan that fits in what is left today."""
+    last_day = min(last_day, prices.LAST_RUN_DAY)
     todo = [j for j in jobs() if not runlog.exists(j["rid"])]
     if not todo or f"{utc_now():%Y-%m-%d}" > last_day:
         print("ALL RUNS DONE" if not todo else f"LAST DAY PASSED ({last_day}); not run: " + ", ".join(j["rid"] for j in todo), flush=True)
@@ -305,7 +308,7 @@ def main() -> None:
             sys.exit("CHECK ONLY: nothing was sent.")
         if a.step == "check":
             check()
-            left_today()  # a limit besides the daily one is reported here, before anything else
+            left_today()  # a limit besides the daily and the monthly one is reported here, before anything else
             return None
         sys.exit(next_run(a.last_day))
     except (httpx.TransportError, ConnectionError, TimeoutError) as e:

@@ -20,9 +20,6 @@ def run_samld(features: Path, version: str, sizes, seeds, *, columns: str, max_t
     del win
     for n in sizes:
         rows = ds.n_train if n == config.FULL else n
-        if version == "v3.5" and rows > config.TABPFN35_MAX_ROWS:
-            print(f"TabPFN-3.5 stops at {config.TABPFN35_MAX_ROWS:,} rows: skipping {rows:,}")
-            continue
         for seed in seeds:
             rid = runlog.run_id("samld", "laundering", f"tabpfn-{version}", rows, seed, columns)
             if runlog.exists(rid):
@@ -53,9 +50,6 @@ def run_hmda(table: Path, task: str, version: str, sizes, seeds, *, max_tokens: 
     kind = "classification" if task == "denial" else "regression"
     for n in sizes:
         rows = ds.n_train if n == config.FULL else n
-        if version == "v3.5" and rows > config.TABPFN35_MAX_ROWS:
-            print(f"TabPFN-3.5 stops at {config.TABPFN35_MAX_ROWS:,} rows: skipping {rows:,}")
-            continue
         for seed in seeds:
             rid = runlog.run_id(f"hmda_{task}", task, f"tabpfn-{version}", rows, seed)
             if runlog.exists(rid):
@@ -78,7 +72,7 @@ def run_hmda(table: Path, task: str, version: str, sizes, seeds, *, max_tokens: 
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("version", choices=sorted(api.ESTIMATORS))
+    p.add_argument("version", choices=["v4"])
     p.add_argument("--features", type=Path, default=config.DATA / "samld" / "features")
     p.add_argument("--sizes", type=int, nargs="+", default=[1_000_000, config.FULL], help="0 means every training row")
     p.add_argument("--seeds", type=int, nargs="+", default=[0])

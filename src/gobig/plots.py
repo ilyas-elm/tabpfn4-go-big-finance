@@ -56,7 +56,7 @@ def main_plot(path=None):
         ax.set_xlabel("Example decisions given to the model (training rows)")
         ax.set_title(title, loc="left", fontsize=13, fontweight="bold", color=INK, pad=24)
         ax.text(0, 1.025, f"Random guessing would score {guess[seg]:.2f}", transform=ax.transAxes, color=SOFT, fontsize=10.5)
-        ax.axvline(1e6, color=SOFT, lw=1.5, dashes=(4, 2.7), zorder=1)
+        ax.axvline(config.TABPFN35_MAX_ROWS, color=SOFT, lw=1.5, dashes=(4, 2.7), zorder=1)
         for model in ("lightgbm", "tabpfn-v4"):
             g = c[(c.rows == seg) & (c.model == model)].sort_values("n_train")
             if model == "lightgbm":

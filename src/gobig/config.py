@@ -52,4 +52,4 @@ HMDA_RATE_BANDS_BP = (12.5, 25, 50)  # "priced within" this many basis points
 FULL = 0  # sentinel: every training row
 SIZES = (100_000, 300_000, 1_000_000, 3_000_000, FULL)
 SEEDS = (0, 1, 2)
-TABPFN35_MAX_ROWS = 1_000_000
+TABPFN35_MAX_ROWS = 1_000_000  # Prior Labs' documented limit; the dashed line in the main plot

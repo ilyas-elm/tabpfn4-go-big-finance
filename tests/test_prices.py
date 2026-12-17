@@ -35,22 +35,20 @@ def test_plan_follows_the_agreed_order_and_adds_up(client, monkeypatch):  # noqa
                         lambda a, b, **kw: types.SimpleNamespace(estimated_cost=min(a.shape[0], 10**6) + b.shape[0]))  # fmt: skip
     q = prices.quote_plan()
     s = prices.by_step(q)
-    assert sorted(i[0] for i in s.index) == list("123456")
+    assert sorted(i[0] for i in s.index) == list("123")
     assert s.running_total.iloc[-1] == q.tokens.sum() == q.running_total.iloc[-1]
-    assert len(q) == 25 and not q.duplicated(["task", "model", "train_rows", "seed"]).any()
+    assert len(q) == 5 and not q.duplicated(["task", "model", "train_rows", "seed"]).any() and set(q.model) == {"v4"}
     assert (q[q.task == "samld"].test_rows == 121_813).all() and (q[q.task != "samld"].test_rows == 100_000).all()
-    assert q[q.model == "v3.5"].train_rows.max() == config.TABPFN35_MAX_ROWS
-
-
-def test_schedule_fits_every_day_and_keeps_the_headline_seed_in_six_days():
-    d = prices.schedule(prices.quote_plan(quote=prices.local_quote))
-    assert len(d) == 25 and d.groupby("day").tokens.sum().max() <= prices.DAILY_TOKENS
-    six = d[d.day <= 6]
-    assert set(d[d.day > 6].step) == {"6. Extra seeds"} and (six.step == "6. Extra seeds").sum() == 1
-    first = d.reset_index(drop=True)
+    first = q.iloc[0]
+    assert (first.task, first.train_rows) == ("hmda_denial", 100_000)
     for task in ("hmda_rate", "samld"):  # full size before 1M
-        pair = first[(first.task == task) & (first.model == "v4") & (first.seed == 0)]
-        assert pair.index[pair.train_rows == pair.train_rows.max()][0] < pair.index[pair.train_rows == 1_000_000][0]
+        pair = q[q.task == task]
+        assert list(pair.train_rows) == [prices.FULL_ROWS[task], 1_000_000]
+
+
+def test_schedule_keeps_every_day_within_the_daily_limit():
+    d = prices.schedule(prices.quote_plan(quote=prices.local_quote))
+    assert len(d) == 5 and d.groupby("day").tokens.sum().max() <= prices.DAILY_TOKENS
 
 
 def test_local_rule_matches_the_server_quotes():
