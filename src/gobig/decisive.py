@@ -269,7 +269,7 @@ def compare(reps: int = 2000) -> pd.DataFrame:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices=["lightgbm", "check", "full", "small", "both", "export", "compare"])
+    p.add_argument("step", choices=["lightgbm", "check", "full", "small", "tiny", "both", "export", "compare"])
     p.add_argument("--rows-not-reported-ok", action="store_true", help="allow `small` when the server did not say how many rows it used")
     a = p.parse_args()
     free = {"compare": compare, "lightgbm": lightgbm_check, "export": export}
@@ -292,6 +292,8 @@ def main() -> None:
         both(ds)
     elif a.step == "full":
         run(ds, config.FULL, preflight([ds.n_train, SMALL], cols)[0])  # both must still fit
+    elif a.step == "tiny":
+        run(ds, TINY, preflight([TINY], cols)[0])
     else:
         run(ds, SMALL, preflight([SMALL], cols)[0])
 

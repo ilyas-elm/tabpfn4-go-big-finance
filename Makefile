@@ -1,6 +1,6 @@
 PY = .venv/bin/python
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
-.PHONY: report all setup data shortcuts lightgbm checks findings hmda-data hmda-lightgbm hmda-checks table notebooks test
+.PHONY: report all setup data shortcuts lightgbm checks findings hmda-data hmda-lightgbm hmda-tune hmda-checks table notebooks test
 report: .venv/ready   ## comparison, findings and plot from the saved results: no data, no API token
 	$(PY) -c "from gobig import runlog; print(len(runlog.table()), 'runs')"
 	$(PY) -m gobig.decisive compare
@@ -8,7 +8,7 @@ report: .venv/ready   ## comparison, findings and plot from the saved results: n
 	$(PY) -m gobig.checks curve
 	$(PY) -m gobig.findings
 	$(PY) -m gobig.plots
-all: setup data shortcuts lightgbm checks hmda-data hmda-lightgbm hmda-checks report   ## from raw data: many hours
+all: setup data shortcuts lightgbm checks hmda-data hmda-lightgbm hmda-tune hmda-checks report   ## from raw data: many hours
 .venv/ready: pyproject.toml
 	python3 -m venv .venv
 	$(PY) -m pip install -q -e '.[dev]'
@@ -41,6 +41,8 @@ hmda-data:       ## HMDA 2023: download the exact file used here, check its fing
 hmda-lightgbm:   ## every LightGBM run for both HMDA tasks (a few hours on a laptop)
 	$(PY) -m gobig.lgbm --hmda denial
 	$(PY) -m gobig.lgbm --hmda rate
+hmda-tune:       ## LightGBM tuned on the choice set for HMDA denial (several hours on a laptop)
+	$(PY) -m gobig.tune
 hmda-checks:     ## metric choice on the choice set, test-set size, intervals, curve summary
 	$(PY) -m gobig.hmda_checks workload
 	$(PY) -m gobig.hmda_checks testsize

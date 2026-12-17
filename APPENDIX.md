@@ -131,7 +131,7 @@ Only LightGBM has been run. Its average error falls from 0.57 to 0.54 percentage
 
 Run `make setup` first for anything beyond the first two. The saved TabPFN-4 scores are reused, so none of these commands spends tokens. The HMDA step stops if the file is not the exact one used here, so saved scores are never matched to different applications.
 
-To repeat the TabPFN-4 runs themselves, build the HMDA data, delete the two `tabpfn-v4` files in `results/runs`, then run:
+To repeat the TabPFN-4 runs themselves, build the HMDA data, delete the three `tabpfn-v4` files in `results/runs`, then run:
 
 ```bash
 .venv/bin/python -m gobig.decisive full
@@ -141,4 +141,8 @@ To repeat the TabPFN-4 runs themselves, build the HMDA data, delete the two `tab
 .venv/bin/python -m gobig.decisive small --rows-not-reported-ok
 ```
 
-Each command asks for your Prior Labs token and checks the price before sending anything. Together they were charged 4,832,168 tokens when we ran them.
+```bash
+.venv/bin/python -m gobig.decisive tiny
+```
+
+Each command asks for your Prior Labs token and checks the price before sending anything. Together they were charged 4,926,007 tokens when we ran them. The 100k run was first made by `gobig.sweep`, our run queue, which sends the same request.
