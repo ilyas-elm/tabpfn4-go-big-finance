@@ -73,7 +73,7 @@ def main_plot(path=None):
                         ha="right" if up else "left", fontsize=11, bbox={"fc": SURFACE, "ec": "none", "pad": 1})  # fmt: skip
     note = {"fontsize": 10.5, "color": INK, "linespacing": 1.4, "bbox": {"fc": SURFACE, "ec": "none", "pad": 2}}
     v = c.set_index(["rows", "model", "n_train"]).ap
-    axes[0].text(1.13e6, 0.558, "1M rows: the most the previous\nversion, TabPFN-3.5, accepts", color=SOFT, fontsize=10, linespacing=1.4)
+    axes[0].text(1.13e6, 0.558, "TabPFN-3.5 takes at most 1M rows.\nRight of this line: TabPFN-4 only.", color=SOFT, fontsize=10, linespacing=1.4)
     axes[0].text(9e4, 0.715, "Already strong with 1M rows.\nSeven times more rows add\na small, measurable gain.", va="top", **note)
     axes[1].text(9e4, 0.835, "With only 1M rows, TabPFN-4\nis already above LightGBM\nwith all 7M.", va="top", **note)
     axes[1].text(1.13e6, 0.835, f"More rows still help:\n{v['small_lender', 'tabpfn-v4', 10**6]:.3f} to "

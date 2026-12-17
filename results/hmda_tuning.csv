@@ -1,0 +1,6 @@
+n_train,candidate,seed,choice_ap,choice_small_lender_ap,trees,fit_s,settings
+100000,0,0,0.801773,0.576459,192,4.9,{}
+100000,1,0,0.797693,0.572378,259,72.6,"{""num_leaves"": 1023, ""min_data_in_leaf"": 20, ""feature_fraction"": 0.7, ""lambda_l2"": 1.0, ""min_data_per_group"": 30, ""cat_smooth"": 30.0, ""max_cat_threshold"": 128}"
+100000,2,0,0.798043,0.573622,386,9.2,"{""num_leaves"": 63, ""min_data_in_leaf"": 300, ""feature_fraction"": 0.7, ""lambda_l2"": 10.0, ""min_data_per_group"": 10, ""cat_smooth"": 10.0, ""max_cat_threshold"": 32}"
+100000,3,0,0.800971,0.577346,135,13.2,"{""num_leaves"": 255, ""min_data_in_leaf"": 50, ""feature_fraction"": 0.7, ""lambda_l2"": 10.0, ""min_data_per_group"": 100, ""cat_smooth"": 10.0, ""max_cat_threshold"": 128}"
+100000,4,0,0.802626,0.577381,130,12.4,"{""num_leaves"": 255, ""min_data_in_leaf"": 20, ""feature_fraction"": 0.8, ""lambda_l2"": 1.0, ""min_data_per_group"": 100, ""cat_smooth"": 1.0, ""max_cat_threshold"": 128}"

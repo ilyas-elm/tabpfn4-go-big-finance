@@ -50,7 +50,7 @@ Every step from 1 million to 7 million rows in these tables is larger than the u
 
 Many methods, LightGBM included, boil their examples down to a set of rules and then put the examples away. TabPFN-4 works more like an analyst with the whole archive on the desk: it doesn't train on your data, it reads the example cases and answers the new one. The question is whether a bigger archive makes for better answers.
 
-The archive has a size limit, set out in Prior Labs' documentation. The previous version, TabPFN-3.5, accepts at most 1 million rows: the dashed line in the plot. TabPFN-4 accepts 10 million, so all 7 million mortgage decisions fit.
+The archive has a size limit, set out in Prior Labs' documentation. The previous version, TabPFN-3.5, can't take more than 1 million rows: that is the dashed line in the plot. So everything to the right of the line is something only TabPFN-4 can do. TabPFN-4 takes up to 10 million, so all 7 million mortgage decisions fit.
 
 That may be why small lenders gain most. A lender with 700 examples in the full set has only about 100 of them in a random 1 million rows. This is our reading of the result. We did not test the cause separately.
 
@@ -81,7 +81,7 @@ With the sending bank's view, going from 1 million rows to all of them cut the c
 
 - **How much TabPFN-4 varies between runs.** Our API budget covered one run per size. LightGBM, run three times per size, moved by at most 0.007 on the small-lender ranking score at these two sizes.
 - **That every one of the 7 million rows was used.** The server does not report a row count. The signs fit with it, but they are not proof: see the [appendix](APPENDIX.md#did-the-server-use-all-7-million-rows).
-- **How TabPFN-3.5 would score.** The plot shows its documented row limit. We did not run it.
+- **How TabPFN-3.5 would score.** We did not run it. TabPFN-4's score at 1 million rows is TabPFN-4's own, not a stand-in for TabPFN-3.5's.
 - **A forecast.** The public file has no application dates, so the test applications are a random sample from the same year as the examples.
 - **A way to decide on loans.** Race, ethnicity, sex and age were kept out of the inputs, but other fields, such as location, can stand in for them. We did not measure fairness.
 
