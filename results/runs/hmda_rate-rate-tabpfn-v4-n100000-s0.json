@@ -1,0 +1,142 @@
+{
+ "run_id": "hmda_rate-rate-tabpfn-v4-n100000-s0",
+ "dataset": "hmda_rate",
+ "period": "2023",
+ "task": "rate",
+ "model": "tabpfn-v4",
+ "feature_set": "all",
+ "n_train": 100000,
+ "is_full": false,
+ "n_train_positives": null,
+ "n_features": 43,
+ "seed": 0,
+ "n_test": 100000,
+ "n_test_positives": null,
+ "metrics": {
+  "rmse_bp": 75.91578944079662,
+  "mae_bp": 54.223667141781085,
+  "median_error_bp": 42.38881322742645,
+  "within_12.5bp": 0.16974,
+  "within_25bp": 0.31511,
+  "within_50bp": 0.57181,
+  "small_lender": {
+   "rows": 9407,
+   "rmse_bp": 86.40401405397219,
+   "mae_bp": 60.72097431919521,
+   "median_error_bp": 45.82538403233161,
+   "within_12.5bp": 0.1490379504624216,
+   "within_25bp": 0.2823429361114064,
+   "within_50bp": 0.5352397151057723
+  },
+  "small_county": {
+   "rows": 8080,
+   "rmse_bp": 78.53943351177404,
+   "mae_bp": 55.37350166015791,
+   "median_error_bp": 42.47553894284658,
+   "within_12.5bp": 0.16831683168316833,
+   "within_25bp": 0.31633663366336634,
+   "within_50bp": 0.5668316831683168
+  }
+ },
+ "rows_check": "not reported",
+ "tokens_charged": 94336,
+ "server_predict_id": "01a288f3-57d5-7202-a4b1-3f2602df24d1",
+ "finished_utc": "2026-12-18T11:39:53+00:00",
+ "where": "Darwin-arm64",
+ "cpus": 8,
+ "model_version": "v4",
+ "client_version": "0.11.5",
+ "n_estimators": 4,
+ "tokens_quoted": 94323,
+ "time": {
+  "upload_s": 8.85096641599921,
+  "fit_wait_s": 6.932452042001387,
+  "predict_s": 19.449117957999988,
+  "resumed": false,
+  "total_s": 35.232536416000585
+ },
+ "requests": 1,
+ "server_time": {
+  "fit": {
+   "elapsed_s": 4.611,
+   "queue_wait_s": 0.281,
+   "train_set_transform_s": 4.33,
+   "fit_s": 0.0
+  },
+  "predict": [
+   {
+    "test_set_transform_queue_wait_s": 0.262,
+    "test_set_transform_s": 1.493,
+    "predict_queue_wait_s": 0.0,
+    "predict_s": 8.784
+   }
+  ]
+ },
+ "server_subsample_samples": null,
+ "server_fit_id": "01a288f3-2aa1-7421-8c56-de48347d380c",
+ "server_meta": {
+  "test_set_num_rows": 100000,
+  "test_set_num_cols": 105,
+  "n_estimators": 4,
+  "billing_model_version": "v4",
+  "execution_mode": "standard",
+  "cache_outcome": "not_requested",
+  "task": "regression",
+  "package_version": "10.3.0",
+  "tabpfn_config": {
+   "n_estimators": 4,
+   "categorical_features_indices": [
+    0,
+    1,
+    3,
+    4,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    14,
+    15,
+    16,
+    19,
+    20,
+    21,
+    22,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63
+   ],
+   "random_state": 0,
+   "inference_config": {
+    "TRANSFORM_DATES": false,
+    "TRANSFORM_TEXT": false
+   },
+   "inference_precision": "auto",
+   "ignore_pretraining_limits": false,
+   "fit_mode": "fit_preprocessors",
+   "model_path": "/app/tabpfn_models/tabpfn-v4-20261116.safetensors"
+  }
+ }
+}

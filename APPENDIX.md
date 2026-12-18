@@ -141,43 +141,46 @@ The licence is CC BY-NC-SA 4.0. This repo contains results computed from SAML-D,
 
 ## Interest rates on HMDA
 
-Loans that were made only, seed 0, the same 100,000 test loans for both models, 43 input columns. Both TabPFN-4 runs were made on 18 December 2026, with the same client version, model file and number of estimators as the denial runs. Source: [results/runs.csv](results/runs.csv) and the two `hmda_rate` `tabpfn-v4` files in [results/runs](results/runs).
+Loans that were made only, seed 0, the same 100,000 test loans for both models, 43 input columns. All three TabPFN-4 runs were made on 18 December 2026, with the same client version, model file and number of estimators as the denial runs. Source: [results/runs.csv](results/runs.csv) and the three `hmda_rate` `tabpfn-v4` files in [results/runs](results/runs).
 
-| | Full size | 1M rows |
-|---|---|---|
-| Training rows sent | 4,791,256 | 1,000,000 |
-| Server time, preparing the training rows | 122.2 s | 26.1 s |
-| Server time, prediction | 458.3 s | 72.1 s |
-| Total time seen from the laptop, with upload | 600 s | 106 s |
-| Tokens quoted beforehand | 2,418,936 | 2,418,936 |
-| Tokens charged | 2,418,936 | 2,418,936 |
-| Training rows used, according to the server | not reported | not reported |
-| Fit job ID | `01a2869a-bc2a-7212-9d5d-1df913fa1b46` | `01a286a3-df7e-7e93-a152-bcd364d151fe` |
-| Prediction job ID | `01a2869c-b786-71f2-ab3e-ab8c86df4efc` | `01a286a4-51a1-7180-95f6-481972fbf2f8` |
+| | Full size | 1M rows | 100k rows |
+|---|---|---|---|
+| Training rows sent | 4,791,256 | 1,000,000 | 100,000 |
+| Server time, preparing the training rows | 122.2 s | 26.1 s | 4.3 s |
+| Server time, prediction | 458.3 s | 72.1 s | 8.8 s |
+| Total time seen from the laptop, with upload | 600 s | 106 s | 35 s |
+| Tokens quoted beforehand | 2,418,936 | 2,418,936 | 94,323 |
+| Tokens charged | 2,418,936 | 2,418,936 | 94,336 |
+| Training rows used, according to the server | not reported | not reported | not reported |
+| Fit job ID | `01a2869a-bc2a-7212-9d5d-1df913fa1b46` | `01a286a3-df7e-7e93-a152-bcd364d151fe` | `01a288f3-2aa1-7421-8c56-de48347d380c` |
+| Prediction job ID | `01a2869c-b786-71f2-ab3e-ab8c86df4efc` | `01a286a4-51a1-7180-95f6-481972fbf2f8` | `01a288f3-57d5-7202-a4b1-3f2602df24d1` |
 
 The server does not report a row count here either. Prediction took 6.4 times as long for 4.8 times as many rows, and preparing the training rows 4.7 times as long.
 
 Typical error (RMSE) in basis points, lower is better. 95% ranges from 2,000 bootstrap resamples of the 100,000 test loans, the same resample for both models; they do not cover the seed. Source: [results/hmda_rate_tabpfn_vs_lightgbm.csv](results/hmda_rate_tabpfn_vs_lightgbm.csv), which also has the average error and the share of loans within 25 basis points.
 
-| RMSE, basis points | Model | 1M rows | Full size | Change, 1M to full |
-|---|---|---|---|---|
-| All loans | TabPFN-4 | 70.1 | 68.3 | −1.8 (−2.0 to −1.6) |
-| All loans | LightGBM | 78.3 | 73.3 | −5.1 (−5.4 to −4.8) |
-| Small lenders | TabPFN-4 | 71.9 | 68.3 | −3.6 (−4.4 to −2.8) |
-| Small lenders | LightGBM | 92.1 | 81.1 | −11.0 (−12.2 to −9.9) |
+| RMSE, basis points | Model | 100k rows | 1M rows | Full size | Change, 100k to 1M | Change, 1M to full |
+|---|---|---|---|---|---|---|
+| All loans | TabPFN-4 | 75.9 | 70.1 | 68.3 | −5.8 (−6.3 to −5.3) | −1.8 (−2.0 to −1.6) |
+| All loans | LightGBM | 90.9 | 78.3 | 73.3 | −12.5 (−13.0 to −12.1) | −5.1 (−5.4 to −4.8) |
+| Small lenders | TabPFN-4 | 86.4 | 71.9 | 68.3 | −14.5 (−16.5 to −12.6) | −3.6 (−4.4 to −2.8) |
+| Small lenders | LightGBM | 110.1 | 92.1 | 81.1 | −18.0 (−19.7 to −16.2) | −11.0 (−12.2 to −9.9) |
 
 | TabPFN-4 minus LightGBM, RMSE | All loans | Small lenders |
 |---|---|---|
+| Both at 100k rows | −15.0 (−15.6 to −14.3) | −23.7 (−25.9 to −21.4) |
 | Both at 1M rows | −8.2 (−8.7 to −7.8) | −20.2 (−22.0 to −18.4) |
 | Both at full size | −5.0 (−5.3 to −4.7) | −12.8 (−14.1 to −11.4) |
+| TabPFN-4 at 100k, LightGBM at 1M | −2.4 (−2.9 to −1.9) | −5.7 (−7.4 to −3.9) |
 | TabPFN-4 at 1M, LightGBM at full size | −3.2 (−3.5 to −2.8) | −9.2 (−10.5 to −7.8) |
+| TabPFN-4's change minus LightGBM's, 100k to 1M | +6.7 (+6.1 to +7.4) | +3.5 (+1.5 to +5.5) |
 | TabPFN-4's change minus LightGBM's, 1M to full | +3.3 (+2.9 to +3.6) | +7.4 (+6.2 to +8.7) |
 
-A negative difference means TabPFN-4's error is smaller. The last row is positive because LightGBM's error falls more. LightGBM was tuned only for denial, not for the interest rate. Over three seeds and the whole test pool, its average error falls from 0.57 to 0.54 percentage points between 1M rows and all 4,791,256 loans: [results/findings.md](results/findings.md).
+A negative difference means TabPFN-4's error is smaller. The last two rows are positive because LightGBM's error falls more. LightGBM was tuned only for denial, not for the interest rate. Over three seeds and the whole test pool, its average error falls from 0.57 to 0.54 percentage points between 1M rows and all 4,791,256 loans: [results/findings.md](results/findings.md).
 
 ## Limits
 
-- One TabPFN-4 seed per size: three sizes for denial, two for the interest rate. The shape of its curves between them is unknown, and so is whether they level off before the full size.
+- One TabPFN-4 seed per size: three sizes each for denial and the interest rate. The shape of its curves between them is unknown, and so is whether they level off before the full size.
 - One year of one country's data, with a random split. This does not test how the models hold up as conditions change.
 - TabPFN-3.5 was not run. Its 1M-row limit, and TabPFN-4's 10M, are from Prior Labs' documentation.
 - Labels are lenders' decisions, including any bias in them. Fairness was not measured.
@@ -210,4 +213,4 @@ To repeat the TabPFN-4 runs themselves, build the HMDA data, delete the three `t
 
 Each command asks for your Prior Labs token and checks the price before sending anything. Together they were charged 4,926,007 tokens when we ran them. The 100k run was first made by `gobig.sweep`, our run queue, which sends the same request.
 
-The interest-rate runs were made by `.venv/bin/python -m gobig.sweep run`, which makes every planned run that is not yet in `results/runs`, checks each price first and stays within the daily token limit. Delete their two files to repeat them. `gobig.sweep check` shows the prices without spending anything.
+The interest-rate runs were made by `.venv/bin/python -m gobig.sweep run`, which makes every planned run that is not yet in `results/runs`, checks each price first and stays within the daily token limit. Delete their three files to repeat them. `gobig.sweep check` shows the prices without spending anything.

@@ -8,7 +8,7 @@ On a score where 1.0 is perfect, that is 0.730 against 0.700 at small lenders, a
 
 ![Two line charts of average precision against training rows. TabPFN-4 is above LightGBM, tuned or not, at 100,000, 1 million and 7 million rows, with a much wider gap for applicants at small lenders. Tuned LightGBM, dashed, lies almost on top of the first settings.](plots/hmda_denial_ap.png)
 
-- **TabPFN-4 beat LightGBM with 100,000, 1 million and 7 million rows, the three sizes we tested,** by most at small lenders. It also predicted interest rates more closely, with 1 million and 4.8 million rows.
+- **TabPFN-4 beat LightGBM with 100,000, 1 million and 7 million rows, the three sizes we tested,** by most at small lenders. It also predicted interest rates more closely, with 100,000, 1 million and 4.8 million rows.
 - **More rows still help TabPFN-4.** At small lenders its score goes from 0.659 with 100,000 rows to 0.730 with 1 million. With all 7 million, its score rises to 0.769 at small lenders and 0.869 across all applicants.
 - **Cautions.** LightGBM gains *more* from the extra rows than TabPFN-4 does, and TabPFN-4 was run only once per size. Tuning LightGBM did not close the gap.
 
@@ -65,7 +65,7 @@ Tuning raised LightGBM's score by 0.001 or less across all applicants, and by 0.
 
 For the loans that were made, we also asked each model to predict the interest rate. Errors are in basis points: 100 basis points is one percentage point.
 
-![Two line charts of interest-rate error against training rows. TabPFN-4's error is below LightGBM's at 1 million and 4.8 million rows, for all loans and, by more, for loans from small lenders.](plots/hmda_rate_rmse.png)
+![Two line charts of interest-rate error against training rows. TabPFN-4's error is below LightGBM's at 100,000, 1 million and 4.8 million rows, for all loans and, by more, for loans from small lenders.](plots/hmda_rate_rmse.png)
 
 | Interest rate, the same 100,000 test loans | LightGBM, 1M rows | LightGBM, 4.8M rows | TabPFN-4, 1M rows | TabPFN-4, 4.8M rows |
 |---|---|---|---|---|
@@ -74,7 +74,8 @@ For the loans that were made, we also asked each model to predict the interest r
 | All loans predicted within a quarter of a percentage point, out of 100 (higher is better) | 29.3 | 31.2 | 33.6 | **34.6** |
 
 - **With 1 million rows, TabPFN-4's error is 3.2 basis points smaller than LightGBM's with all 4.8 million** (range 2.8 to 3.5).
-- **More rows help TabPFN-4 a little.** From 1 million to 4.8 million rows its error falls by 1.8 points across all loans and by 3.6 at small lenders. LightGBM's falls by 5.1 and 11.0, so here too LightGBM gains more.
+- **With only 100,000 rows, TabPFN-4's error (75.9) is already below LightGBM's with 1 million (78.3),** by 2.4 basis points (range 1.9 to 2.9).
+- **More rows help TabPFN-4, but less and less.** From 100,000 to 1 million rows its error falls by 5.8 points. From 1 million to 4.8 million rows its error falls by 1.8 points across all loans and by 3.6 at small lenders. LightGBM's falls by 5.1 and 11.0, so here too LightGBM gains more.
 - LightGBM was tuned only for denial, where TabPFN-4's lead across all applicants was small (0.014 in ranking score with all rows), and not for the interest rate, where TabPFN-4's error is 7% lower than LightGBM's with all rows. Ranges and run details are in the [appendix](APPENDIX.md#interest-rates-on-hmda).
 
 ## Why more rows can help
