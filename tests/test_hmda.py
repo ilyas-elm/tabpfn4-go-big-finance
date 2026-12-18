@@ -134,3 +134,11 @@ def test_download_unzips_and_records_the_source(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="not the file these results were built from"):
         hmda.source_record(csv)
     assert (tmp_path / "results" / "hmda_source.csv").read_text() == kept
+
+
+def test_the_download_address_is_this_repos_release_of_the_same_file():
+    from gobig import hmda
+
+    assert hmda.RELEASE_URL.startswith("https://github.com/ilyas-elm/tabpfn4-go-big-finance/releases/download/")
+    assert hmda.RELEASE_URL.endswith("/" + hmda.SOURCE_NAME.removesuffix(".csv") + ".zip")
+    assert hmda.SOURCE_URL.endswith("/2023_public_lar_csv.zip")

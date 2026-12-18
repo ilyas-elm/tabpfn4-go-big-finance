@@ -75,8 +75,8 @@ def table_path() -> Path:
 
 # The original: the CFPB's public 2023 snapshot of the loan/application register. The CFPB has changed the
 # file behind this address since our copy of May 2024, so the rebuild downloads that exact copy from this
-# repo's releases instead. TODO before publishing: set RELEASE_URL.
-RELEASE_URL = ""
+# repo's releases instead. Its fingerprint is checked against results/hmda_source.csv after unzipping.
+RELEASE_URL = "https://github.com/ilyas-elm/tabpfn4-go-big-finance/releases/download/hmda-2023-data/2023_public_lar_csv.zip"
 SOURCE_URL = "https://files.ffiec.cfpb.gov/static-data/snapshot/2023/2023_public_lar_csv.zip"
 SOURCE_NAME = "2023_public_lar_csv.csv"
 
