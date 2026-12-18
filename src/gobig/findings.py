@@ -273,7 +273,7 @@ def tabpfn_section() -> list[str]:
 
 
 def rate_section() -> list[str]:
-    """HMDA interest rate, TabPFN-4 next to LightGBM at every size both have, seed 0. `gobig.versus`."""
+    """HMDA interest rate, TabPFN-4 next to LightGBM at each size both have, seed 0. `gobig.versus`."""
     t = pd.read_csv(config.RESULTS / "hmda_rate_tabpfn_vs_lightgbm.csv")
     d = "tabpfn-v4 minus lightgbm"
 

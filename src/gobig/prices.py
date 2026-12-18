@@ -22,7 +22,6 @@ FULL_ROWS = {"samld": 7_946_031, "hmda_denial": 6_996_607, "hmda_rate": 4_791_25
 TEST_ROWS = {"samld": SAMLD_POSITIVES + config.SAMLD_TEST_NEGATIVES, "hmda_denial": config.HMDA_TEST_ROWS["denial"], "hmda_rate": config.HMDA_TEST_ROWS["rate"]}
 
 DENIAL, RATE, SAMLD = "hmda_denial", "hmda_rate", "samld"
-SMALL_SIZES = (100_000, 300_000)
 # (step, task, model, training rows, seed), in the user's order of priority; 0 means full size. HMDA denial
 # with TabPFN-4 at full size and at 1M rows, seed 0, was run on 2026-12-14, at 100k rows on 2026-12-17.
 # The queue keeps this order strictly: a run that does not fit today waits for tomorrow, and no later
@@ -31,16 +30,14 @@ PLAN = [
     ("1. Denial, 100k rows", DENIAL, "v4", 100_000, 0),
     ("2. Interest rate, full vs 1M", RATE, "v4", 0, 0),
     ("2. Interest rate, full vs 1M", RATE, "v4", 1_000_000, 0),
-    ("3. SAML-D, full vs 1M", SAMLD, "v4", 0, 0),
-    ("3. SAML-D, full vs 1M", SAMLD, "v4", 1_000_000, 0),
-    ("4. 3M rows", DENIAL, "v4", 3_000_000, 0),
-    ("4. 3M rows", RATE, "v4", 3_000_000, 0),
-    ("4. 3M rows", SAMLD, "v4", 3_000_000, 0),
-    *[("5. 100k and 300k rows", t, "v4", n, 0) for t in (DENIAL, RATE, SAMLD) for n in SMALL_SIZES if (t, n) != (DENIAL, 100_000)],
-    ("6. Second seed", DENIAL, "v4", 1_000_000, 1),
-    ("6. Second seed", DENIAL, "v4", 0, 1),
+    ("3. Interest rate, 100k rows", RATE, "v4", 100_000, 0),
+    ("4. SAML-D, full vs 1M", SAMLD, "v4", 0, 0),
+    ("4. SAML-D, full vs 1M", SAMLD, "v4", 1_000_000, 0),
+    ("5. SAML-D, 100k rows", SAMLD, "v4", 100_000, 0),
+    ("6. Denial, second seed", DENIAL, "v4", 0, 1),
+    ("6. Denial, second seed", DENIAL, "v4", 1_000_000, 1),
 ]  # fmt: skip
-LAST_RUN_DAY = "2026-12-21"  # UTC
+LAST_RUN_DAY = "2026-12-20"  # UTC
 DAILY_TOKENS = 5_000_000
 COST_TRAIN = (100_000, 300_000, 1_000_000, 3_000_000, FULL_ROWS["samld"])
 COST_TEST = (10_000, 100_000, 300_000, 1_000_000)

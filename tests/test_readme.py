@@ -269,3 +269,18 @@ def test_interest_rate(docs):
     assert f"charged about 2.4 million API tokens ({two[0]['tokens_charged']:,} for the interest rate, 2,416,084 for denial)" in text
     pred = [r["server_time"]["predict"][0]["predict_s"] for r in two]
     assert f"Prediction took {pred[0] / pred[1]:.1f} times as long for {two[0]['n_train'] / two[1]['n_train']:.1f} times as many rows" in app
+
+
+def test_sizes_tuning_line_and_limits(docs, cmp, runs):
+    text = docs["README.md"]
+    d = runs[(runs.dataset == "hmda_denial") & (runs.model == V4) & (runs.seed == 0)]
+    assert sorted(d.n_train) == [100_000, 1_000_000, 6_996_607]
+    assert "beat LightGBM with 100,000, 1 million and 7 million rows, the three sizes we tested" in text
+    for seg in ("all", "small_lender"):
+        assert all(cmp.lo[seg, "ap", m, q] > 0 for m in (DIFF, f"{V4} minus lightgbm-tuned") for q in ("100k", "1M", "full"))
+    c = pd.read_csv(R / "hmda_rate_tabpfn_vs_lightgbm.csv").set_index(["rows", "metric", "model", "quantity"]).value
+    share = -c["all", "rmse_bp", DIFF, "full"] / c["all", "rmse_bp", LG, "full"]
+    assert (f"where TabPFN-4's lead across all applicants was small ({cmp.value['all', 'ap', DIFF, 'full']:.3f} in ranking score "
+            f"with all rows), and not for the interest rate, where TabPFN-4's error is {100 * share:.0f}% lower") in text  # fmt: skip
+    assert "default limits are 5,000,000 tokens a day and 5,000,000 a month" in text
+    assert "every size" not in text and "every size" not in docs["APPENDIX.md"]

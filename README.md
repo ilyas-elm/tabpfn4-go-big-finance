@@ -8,7 +8,7 @@ On a score where 1.0 is perfect, that is 0.730 against 0.700 at small lenders, a
 
 ![Two line charts of average precision against training rows. TabPFN-4 is above LightGBM, tuned or not, at 100,000, 1 million and 7 million rows, with a much wider gap for applicants at small lenders. Tuned LightGBM, dashed, lies almost on top of the first settings.](plots/hmda_denial_ap.png)
 
-- **TabPFN-4 beat LightGBM at every size we tested,** by most at small lenders. It also predicted interest rates more closely.
+- **TabPFN-4 beat LightGBM with 100,000, 1 million and 7 million rows, the three sizes we tested,** by most at small lenders. It also predicted interest rates more closely, with 1 million and 4.8 million rows.
 - **More rows still help TabPFN-4.** At small lenders its score goes from 0.659 with 100,000 rows to 0.730 with 1 million. With all 7 million, its score rises to 0.769 at small lenders and 0.869 across all applicants.
 - **Cautions.** LightGBM gains *more* from the extra rows than TabPFN-4 does, and TabPFN-4 was run only once per size. Tuning LightGBM did not close the gap.
 
@@ -48,7 +48,7 @@ Every step from 1 million to 7 million rows in these tables is larger than the u
 
 ## Did tuning LightGBM change this?
 
-Hardly. We tried 24 other settings for LightGBM, such as bigger trees and other ways of handling the lender column. At each size we kept the one that scored best on a separate set of 499,769 applications, never on the test applications.
+Hardly. We tried 24 other settings for LightGBM, such as bigger trees and other ways of handling the lender column. At each of the five sizes we kept the one that scored best on a separate set of 499,769 applications, never on the test applications.
 
 | Ranking score (AP) | 100k rows | 1M rows | 7M rows |
 |---|---|---|---|
@@ -59,7 +59,7 @@ Hardly. We tried 24 other settings for LightGBM, such as bigger trees and other 
 | Small lenders: LightGBM, tuned | 0.596 | 0.648 | 0.701 |
 | Small lenders: TabPFN-4 | 0.659 | 0.730 | 0.769 |
 
-Tuning raised LightGBM's score by 0.001 or less across all applicants, and by 0.007 or less at small lenders. TabPFN-4 stays ahead at every size. With 1 million rows it is still ahead of tuned LightGBM with all 7 million: by 0.004 overall and 0.030 at small lenders. The ranges, and how the settings were chosen, are in the [appendix](APPENDIX.md#tuned-lightgbm).
+Tuning raised LightGBM's score by 0.001 or less across all applicants, and by 0.007 or less at small lenders. TabPFN-4 stays ahead at 100,000, 1 million and 7 million rows, the three sizes where both were run. With 1 million rows it is still ahead of tuned LightGBM with all 7 million: by 0.004 overall and 0.030 at small lenders. The ranges, and how the settings were chosen, are in the [appendix](APPENDIX.md#tuned-lightgbm).
 
 ## The interest rate tells the same story
 
@@ -75,7 +75,7 @@ For the loans that were made, we also asked each model to predict the interest r
 
 - **With 1 million rows, TabPFN-4's error is 3.2 basis points smaller than LightGBM's with all 4.8 million** (range 2.8 to 3.5).
 - **More rows help TabPFN-4 a little.** From 1 million to 4.8 million rows its error falls by 1.8 points across all loans and by 3.6 at small lenders. LightGBM's falls by 5.1 and 11.0, so here too LightGBM gains more.
-- LightGBM was not tuned for this task. Ranges and run details are in the [appendix](APPENDIX.md#interest-rates-on-hmda).
+- LightGBM was tuned only for denial, where TabPFN-4's lead across all applicants was small (0.014 in ranking score with all rows), and not for the interest rate, where TabPFN-4's error is 7% lower than LightGBM's with all rows. Ranges and run details are in the [appendix](APPENDIX.md#interest-rates-on-hmda).
 
 ## Why more rows can help
 
@@ -95,13 +95,13 @@ That may be why small lenders gain most. A lender with 700 examples in the full 
 - **TabPFN-4's edge shrinks as rows are added.** LightGBM starts lower and catches up part of the way. With small lenders, the lead in ranking score goes from 0.086 at 1 million rows to 0.069 at 7 million.
 - **The interest rate, with TabPFN-4.** From 1 million to 4.8 million loans its typical error fell by only 1.8 basis points, about 0.02 percentage points.
 - **Spotting money laundering, with LightGBM.** Past about 3 million example transfers, more rows brought no measurable gain. The next section has the details.
-- **Cost.** Each TabPFN-4 run with 1 million rows or more was charged about 2.4 million API tokens (2,418,936 for the interest rate, 2,416,084 for denial), against 93,839 with 100,000 rows. Prior Labs' standard daily allowance is 5,000,000 tokens: two such runs a day. LightGBM trained on all 7 million rows on a laptop in under 20 minutes.
+- **Cost.** Each TabPFN-4 run with 1 million rows or more was charged about 2.4 million API tokens (2,418,936 for the interest rate, 2,416,084 for denial), against 93,839 with 100,000 rows. Prior Labs' default limits are 5,000,000 tokens a day and 5,000,000 a month: two such runs a day, and two a month. For this study the monthly limit was raised on request. LightGBM trained on all 7 million rows on a laptop in under 20 minutes.
 
 ## What the model can see matters too
 
 A bank's analyst can only check a tiny fraction of millions of transfers. Which ones come first? We tried this on SAML-D, a *computer-generated* set of 9.5 million transfers, giving LightGBM three different views of the same data. We have not run TabPFN-4 on it.
 
-![Line chart of average precision against training rows for three views. With both accounts' history LightGBM is near perfect at every size. With the sending bank's view it rises from 0.44 to 0.81 and levels off at about 3 million rows. With the transfer alone it stays at 0.10 or below.](plots/samld_views_ap.png)
+![Line chart of average precision against training rows for three views. With both accounts' history LightGBM is near perfect from 100,000 rows up. With the sending bank's view it rises from 0.44 to 0.81 and levels off at about 3 million rows. With the transfer alone it stays at 0.10 or below.](plots/samld_views_ap.png)
 
 - **Both accounts' history:** near perfect with only 100,000 rows, so more rows have nothing to add. That is the simulator's doing. In the test period, every first-ever transfer between two accounts that were both already active was laundering. That one rule catches 69% of the cases, and real laundering would not be so tidy.
 - **What the sending bank sees:** here more rows help, up to a point. The score was 0.757 with 1 million rows, 0.813 with 3 million and 0.814 with all 7.9 million. This is our main setup, because a real bank sees only its own customer's side. We chose it after finding the shortcut.

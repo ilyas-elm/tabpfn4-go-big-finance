@@ -37,18 +37,21 @@ def test_plan_follows_the_agreed_order_and_adds_up(client, monkeypatch):  # noqa
     s = prices.by_step(q)
     assert sorted(i[0] for i in s.index) == list("123456")
     assert s.running_total.iloc[-1] == q.tokens.sum() == q.running_total.iloc[-1]
-    assert len(q) == 15 and not q.duplicated(["task", "model", "train_rows", "seed"]).any() and set(q.model) == {"v4"}
+    assert len(q) == 9 and not q.duplicated(["task", "model", "train_rows", "seed"]).any() and set(q.model) == {"v4"}
     assert (q[q.task == "samld"].test_rows == 121_813).all() and (q[q.task != "samld"].test_rows == 100_000).all()
     first = q.iloc[0]
     assert (first.task, first.train_rows) == ("hmda_denial", 100_000)
-    for task in ("hmda_rate", "samld"):  # full size before 1M
+    for task in ("hmda_rate", "samld"):  # full size before 1M, then 100k: three points per task
         pair = q[q.task == task]
-        assert list(pair.train_rows[:2]) == [prices.FULL_ROWS[task], 1_000_000]
+        assert list(pair.train_rows) == [prices.FULL_ROWS[task], 1_000_000, 100_000]
+    second = q[q.seed == 1]
+    assert set(second.task) == {"hmda_denial"} and list(second.train_rows) == [prices.FULL_ROWS["hmda_denial"], 1_000_000]
+    assert not q.train_rows.isin([300_000, 3_000_000]).any()
 
 
 def test_schedule_keeps_every_day_within_the_daily_limit():
     d = prices.schedule(prices.quote_plan(quote=prices.local_quote))
-    assert len(d) == 15 and d.groupby("day").tokens.sum().max() <= prices.DAILY_TOKENS
+    assert len(d) == 9 and d.groupby("day").tokens.sum().max() <= prices.DAILY_TOKENS
 
 
 def test_local_rule_matches_the_server_quotes():

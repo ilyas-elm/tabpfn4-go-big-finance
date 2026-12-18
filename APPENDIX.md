@@ -73,7 +73,7 @@ AP depends on how common denials are, so AP levels should not be compared betwee
 
 ## Baseline: LightGBM
 
-LightGBM 4.7.0 with 63 leaves, learning rate 0.1 and the category columns declared as categories, lender included. The number of trees is chosen by early stopping on a random tenth of the training rows; the model is then refitted on all of them. Every fit stopped before its cap. Settings are the same at every size. These are the "first settings"; a tuned version follows below.
+LightGBM 4.7.0 with 63 leaves, learning rate 0.1 and the category columns declared as categories, lender included. The number of trees is chosen by early stopping on a random tenth of the training rows; the model is then refitted on all of them. Every fit stopped before its cap. Settings are the same at all five sizes. These are the "first settings"; a tuned version follows below.
 
 Three seeds per size; the comparison with TabPFN-4 uses seed 0 for both. Fitting on an Apple M2 laptop with 8 GB of memory:
 
@@ -89,7 +89,7 @@ Three seeds per size; the comparison with TabPFN-4 uses seed 0 for both. Fitting
 
 To check that TabPFN-4's lead is not down to LightGBM's settings, we tuned LightGBM on the choice set, with these rules fixed before any tuned score on the test applications was seen ([src/gobig/tune.py](src/gobig/tune.py)):
 
-- **Candidates:** the first settings and 24 random combinations of 63 to 1,023 leaves, 20 to 300 rows per leaf, 50% to 100% of the columns per tree, an L2 penalty of 0 to 10, and three settings for how finely categories such as the lender are split (`min_data_per_group` 10 to 100, `cat_smooth` 1 to 30, `max_cat_threshold` 32 to 128). They control how LightGBM handles columns with many categories, such as the lender. The same 24 draws at every size.
+- **Candidates:** the first settings and 24 random combinations of 63 to 1,023 leaves, 20 to 300 rows per leaf, 50% to 100% of the columns per tree, an L2 penalty of 0 to 10, and three settings for how finely categories such as the lender are split (`min_data_per_group` 10 to 100, `cat_smooth` 1 to 30, `max_cat_threshold` 32 to 128). They control how LightGBM handles columns with many categories, such as the lender. The same 24 draws at all five sizes.
 - **Not tuned:** the learning rate stayed at 0.1, so that a full-size fit stays under about 20 minutes on the laptop. The number of trees is still chosen by early stopping. Only the denial task was tuned.
 - **Which fits:** every candidate at 100k, 300k and 1M rows. At 3M rows and full size, only the first settings and the three best at 1M.
 - **The choice:** the highest AP on the choice set, all applicants, seed 0. The chosen settings were then fitted with seeds 1 and 2 as well.
@@ -173,7 +173,7 @@ Typical error (RMSE) in basis points, lower is better. 95% ranges from 2,000 boo
 | TabPFN-4 at 1M, LightGBM at full size | −3.2 (−3.5 to −2.8) | −9.2 (−10.5 to −7.8) |
 | TabPFN-4's change minus LightGBM's, 1M to full | +3.3 (+2.9 to +3.6) | +7.4 (+6.2 to +8.7) |
 
-A negative difference means TabPFN-4's error is smaller. The last row is positive because LightGBM's error falls more. LightGBM was not tuned for this task. Over three seeds and the whole test pool, its average error falls from 0.57 to 0.54 percentage points between 1M rows and all 4,791,256 loans: [results/findings.md](results/findings.md).
+A negative difference means TabPFN-4's error is smaller. The last row is positive because LightGBM's error falls more. LightGBM was tuned only for denial, not for the interest rate. Over three seeds and the whole test pool, its average error falls from 0.57 to 0.54 percentage points between 1M rows and all 4,791,256 loans: [results/findings.md](results/findings.md).
 
 ## Limits
 
