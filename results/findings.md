@@ -109,3 +109,30 @@ One fit per size, seed 0, on the same 100,000 test applications as LightGBM with
 - Small lenders, TabPFN-4 minus LightGBM: at 100k +0.069 (95% CI +0.058 to +0.080), at 1M +0.086 (95% CI +0.074 to +0.098), at full size +0.069 (95% CI +0.059 to +0.079). TabPFN-4 at 100k rows minus LightGBM at 1M: +0.014 (95% CI +0.004 to +0.024). TabPFN-4 at 1M rows minus LightGBM at full size: +0.030 (95% CI +0.021 to +0.039). Difference between the two gains, 100k to 1M: +0.017 (95% CI +0.005 to +0.029); 1M to full: −0.017 (95% CI −0.027 to −0.007).
 - The server does not report how many training rows it used (`rows_check`: not reported). Its settings for the run list no row subsampling. The full-size prediction took 712 s of server time against 74 s at 1M rows (9.6 times), for 7.0 times the rows; preparing the training rows took 181 s against 26 s. That fits with more rows being used, but it is not proof that every row was. `runs.csv`.
 - LightGBM tuned on the choice set (`hmda_tuning.csv`), seed 0, TabPFN-4 minus tuned LightGBM: all applications at 1M +0.023 (95% CI +0.022 to +0.025), at full size +0.013 (95% CI +0.012 to +0.015); small lenders at 1M +0.082 (95% CI +0.071 to +0.093), at full size +0.068 (95% CI +0.059 to +0.078). TabPFN-4 at 1M minus tuned LightGBM at full size: all +0.004 (95% CI +0.003 to +0.005), small lenders +0.030 (95% CI +0.021 to +0.039). Tuned minus first settings at full size: all +0.000 (95% CI −0.001 to +0.001), small lenders +0.001 (95% CI −0.003 to +0.005).
+
+# Recorded findings: TabPFN-4 on the HMDA interest rate
+
+One TabPFN-4 fit per size, seed 0, on the same 100,000 test loans as LightGBM with seed 0. Errors in basis points; lower is better. 95% bootstrap intervals over test loans; they do not cover the seed. `hmda_rate_tabpfn_vs_lightgbm.csv`.
+
+| Loans | Metric | Model | 1M | full |
+|---|---|---|---|---|
+| All loans | rmse_bp | TabPFN-4 | 70.1 | 68.3 |
+| All loans | rmse_bp | LightGBM | 78.3 | 73.3 |
+| All loans | mae_bp | TabPFN-4 | 50.6 | 49.4 |
+| All loans | mae_bp | LightGBM | 57.2 | 53.6 |
+| All loans | within_25bp | TabPFN-4 | 33.6 | 34.6 |
+| All loans | within_25bp | LightGBM | 29.3 | 31.2 |
+| Small lenders | rmse_bp | TabPFN-4 | 71.9 | 68.3 |
+| Small lenders | rmse_bp | LightGBM | 92.1 | 81.1 |
+| Small lenders | mae_bp | TabPFN-4 | 51.2 | 48.5 |
+| Small lenders | mae_bp | LightGBM | 66.6 | 59.3 |
+| Small lenders | within_25bp | TabPFN-4 | 33.5 | 35.9 |
+| Small lenders | within_25bp | LightGBM | 25.4 | 28.2 |
+
+- All loans, rmse_bp (bp). 1M: TabPFN-4 minus LightGBM −8.2 (95% CI −8.7 to −7.8); full: TabPFN-4 minus LightGBM −5.0 (95% CI −5.3 to −4.7); 1M to full: TabPFN-4 −1.8 (95% CI −2.0 to −1.6), LightGBM −5.1 (95% CI −5.4 to −4.8), difference +3.3 (95% CI +2.9 to +3.6); TabPFN-4 at 1M, LightGBM at full: −3.2 (95% CI −3.5 to −2.8).
+- All loans, mae_bp (bp). 1M: TabPFN-4 minus LightGBM −6.6 (95% CI −6.8 to −6.4); full: TabPFN-4 minus LightGBM −4.3 (95% CI −4.4 to −4.1); 1M to full: TabPFN-4 −1.3 (95% CI −1.3 to −1.2), LightGBM −3.6 (95% CI −3.7 to −3.4), difference +2.3 (95% CI +2.2 to +2.5); TabPFN-4 at 1M, LightGBM at full: −3.0 (95% CI −3.2 to −2.9).
+- All loans, within_25bp (points per 100 loans). 1M: TabPFN-4 minus LightGBM +4.3 (95% CI +4.1 to +4.6); full: TabPFN-4 minus LightGBM +3.4 (95% CI +3.1 to +3.6); 1M to full: TabPFN-4 +1.0 (95% CI +0.8 to +1.1), LightGBM +1.9 (95% CI +1.7 to +2.2), difference −1.0 (95% CI −1.3 to −0.7); TabPFN-4 at 1M, LightGBM at full: +2.4 (95% CI +2.1 to +2.7).
+- Small lenders, rmse_bp (bp). 1M: TabPFN-4 minus LightGBM −20.2 (95% CI −22.0 to −18.4); full: TabPFN-4 minus LightGBM −12.8 (95% CI −14.1 to −11.4); 1M to full: TabPFN-4 −3.6 (95% CI −4.4 to −2.8), LightGBM −11.0 (95% CI −12.2 to −9.9), difference +7.4 (95% CI +6.2 to +8.7); TabPFN-4 at 1M, LightGBM at full: −9.2 (95% CI −10.5 to −7.8).
+- Small lenders, mae_bp (bp). 1M: TabPFN-4 minus LightGBM −15.4 (95% CI −16.3 to −14.4); full: TabPFN-4 minus LightGBM −10.8 (95% CI −11.6 to −10.0); 1M to full: TabPFN-4 −2.8 (95% CI −3.2 to −2.4), LightGBM −7.3 (95% CI −8.0 to −6.7), difference +4.6 (95% CI +3.8 to +5.3); TabPFN-4 at 1M, LightGBM at full: −8.0 (95% CI −8.8 to −7.3).
+- Small lenders, within_25bp (points per 100 loans). 1M: TabPFN-4 minus LightGBM +8.1 (95% CI +7.0 to +9.2); full: TabPFN-4 minus LightGBM +7.7 (95% CI +6.7 to +8.8); 1M to full: TabPFN-4 +2.4 (95% CI +1.7 to +3.2), LightGBM +2.8 (95% CI +2.0 to +3.7), difference −0.4 (95% CI −1.5 to +0.7); TabPFN-4 at 1M, LightGBM at full: +5.3 (95% CI +4.3 to +6.3).
+- LightGBM was not tuned for the interest rate.

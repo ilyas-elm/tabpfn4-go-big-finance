@@ -148,6 +148,56 @@ def samld_plot(path=None):
     return path
 
 
+
+def rate_plot(path=None):
+    """HMDA interest rate: RMSE in basis points by training rows, both models, all loans and small lenders."""
+    r = pd.read_csv(config.RESULTS / "runs.csv", low_memory=False)
+    r = r[(r.dataset == "hmda_rate") & (r.n_test == config.HMDA_TEST_ROWS["rate"]) & r.model.isin(list(COLOR))]
+    full = int(r.n_train.max())
+    plt.rcParams.update({"font.size": 11, "text.color": INK, "axes.labelcolor": SOFT, "xtick.color": SOFT, "ytick.color": SOFT})
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 6.6), sharey=True, facecolor=SURFACE)
+    fig.subplots_adjust(left=0.06, right=0.985, top=0.75, bottom=0.215, wspace=0.07)
+    for ax, (col, title) in zip(axes, (("rmse_bp", "All loans"), ("small_lender.rmse_bp", "Loans from small lenders"))):
+        ax.set_facecolor(SURFACE)
+        ax.set_xscale("log")
+        ax.set_xlim(8e4, 1.6e7)
+        ax.set_ylim(60, 115)
+        ax.grid(axis="y", color=GRID, lw=1)
+        ax.set_axisbelow(True)
+        ax.spines[["top", "right", "left"]].set_visible(False)
+        ax.spines["bottom"].set_color(GRID)
+        ax.tick_params(length=0, pad=6)
+        ax.xaxis.set_major_locator(FixedLocator([1e5, 3e5, 1e6, 3e6, full]))
+        ax.xaxis.set_minor_locator(NullLocator())
+        ax.set_xticklabels(["100k", "300k", "1M", "3M", "4.8M"])
+        ax.set_xlabel("Example loans given to the model (training rows)")
+        ax.set_title(title, loc="left", fontsize=13, fontweight="bold", color=INK, pad=12)
+        ax.axvline(config.TABPFN35_MAX_ROWS, color=SOFT, lw=1.5, dashes=(4, 2.7), zorder=1)
+        for model in ("lightgbm", "tabpfn-v4"):
+            g = r[r.model == model].groupby("n_train")["metrics." + col]
+            seed0 = r[(r.model == model) & (r.seed == 0)].set_index("n_train")["metrics." + col].sort_index()
+            if model == "lightgbm":
+                ax.fill_between(g.min().index, g.min(), g.max(), color=COLOR[model], alpha=0.18, lw=0)
+            ax.plot(seed0.index, seed0, color=COLOR[model], lw=2, marker="o", ms=9, mec=SURFACE, mew=1.5, zorder=3)
+            low = model == "tabpfn-v4"
+            ax.annotate(f"{NAME[model]}\n{seed0.iloc[-1]:.1f}", (seed0.index[-1], seed0.iloc[-1]), xytext=(11, -5 if low else 5),
+                        textcoords="offset points", va="top" if low else "bottom", fontsize=11, fontweight="bold", linespacing=1.2)  # fmt: skip
+    axes[0].text(1.13e6, 112, "TabPFN-3.5 takes at most 1M rows.\nRight of this line: TabPFN-4 only.", color=SOFT, fontsize=10, va="top",
+                 linespacing=1.4)  # fmt: skip
+    fig.text(0.06, 0.935, "The interest rate: the same pattern as the denial question", fontsize=17, fontweight="bold")
+    fig.text(0.06, 0.875, "How far each model's predicted interest rate is from the real one (RMSE, in basis points; 100 = 1 percentage point). "
+             "Lower is better.", fontsize=11.5, color=SOFT)  # fmt: skip
+    fig.text(0.06, 0.03, "HMDA 2023, loans that were made: the same 100,000 test loans for every point. Small lender: fewer than 1,000 decided "
+             "applications in 2023.\nEvery line is one fit per size (seed 0). The orange band is LightGBM's range over three seeds; TabPFN-4 was "
+             "run once per size.\nLightGBM was not tuned for this task. The vertical axis starts at 60.", fontsize=9.5, color=SOFT, linespacing=1.5)  # fmt: skip
+    path = path or config.ROOT / "plots" / "hmda_rate_rmse.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=160, facecolor=SURFACE, metadata={"Software": None})
+    plt.close(fig)
+    return path
+
+
 if __name__ == "__main__":
     print(main_plot())
     print(samld_plot())
+    print(rate_plot())

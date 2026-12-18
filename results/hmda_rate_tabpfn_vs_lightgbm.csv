@@ -1,0 +1,61 @@
+rows,metric,model,quantity,value,lo,hi,test_rows,seed
+all,rmse_bp,lightgbm,1M,78.3356,77.6086,79.0423,100000,0
+all,rmse_bp,lightgbm,full,73.2756,72.555,73.962,100000,0
+all,rmse_bp,tabpfn-v4,1M,70.113,69.3687,70.8632,100000,0
+all,rmse_bp,tabpfn-v4,full,68.3107,67.6024,69.0372,100000,0
+all,rmse_bp,tabpfn-v4 minus lightgbm,1M,-8.22256,-8.65253,-7.76478,100000,0
+all,rmse_bp,tabpfn-v4 minus lightgbm,full,-4.96486,-5.27114,-4.66033,100000,0
+all,rmse_bp,lightgbm,1M to full,-5.05998,-5.35551,-4.75004,100000,0
+all,rmse_bp,tabpfn-v4,1M to full,-1.80228,-2.03902,-1.57936,100000,0
+all,rmse_bp,tabpfn-v4 minus lightgbm,1M to full,3.2577,2.88244,3.57702,100000,0
+all,rmse_bp,tabpfn-v4 minus lightgbm,1M against full,-3.16257,-3.48793,-2.82379,100000,0
+all,mae_bp,lightgbm,1M,57.1802,56.867,57.5172,100000,0
+all,mae_bp,lightgbm,full,53.6133,53.3075,53.9286,100000,0
+all,mae_bp,tabpfn-v4,1M,50.6033,50.3066,50.9048,100000,0
+all,mae_bp,tabpfn-v4,full,49.3518,49.0596,49.6447,100000,0
+all,mae_bp,tabpfn-v4 minus lightgbm,1M,-6.57684,-6.77181,-6.37354,100000,0
+all,mae_bp,tabpfn-v4 minus lightgbm,full,-4.26145,-4.41646,-4.10927,100000,0
+all,mae_bp,lightgbm,1M to full,-3.56692,-3.71268,-3.41904,100000,0
+all,mae_bp,tabpfn-v4,1M to full,-1.25153,-1.33829,-1.16862,100000,0
+all,mae_bp,tabpfn-v4 minus lightgbm,1M to full,2.31539,2.15133,2.47132,100000,0
+all,mae_bp,tabpfn-v4 minus lightgbm,1M against full,-3.00992,-3.16485,-2.85207,100000,0
+all,within_25bp,lightgbm,1M,0.29295,0.29003,0.295784,100000,0
+all,within_25bp,lightgbm,full,0.31209,0.309162,0.314983,100000,0
+all,within_25bp,tabpfn-v4,1M,0.33622,0.333389,0.339179,100000,0
+all,within_25bp,tabpfn-v4,full,0.34584,0.342986,0.348854,100000,0
+all,within_25bp,tabpfn-v4 minus lightgbm,1M,0.04327,0.0405288,0.0461517,100000,0
+all,within_25bp,tabpfn-v4 minus lightgbm,full,0.03375,0.0312475,0.0363295,100000,0
+all,within_25bp,lightgbm,1M to full,0.01914,0.0167408,0.021532,100000,0
+all,within_25bp,tabpfn-v4,1M to full,0.00962,0.00767645,0.0114104,100000,0
+all,within_25bp,tabpfn-v4 minus lightgbm,1M to full,-0.00952,-0.0125949,-0.00659909,100000,0
+all,within_25bp,tabpfn-v4 minus lightgbm,1M against full,0.02413,0.0214474,0.0266945,100000,0
+small_lender,rmse_bp,lightgbm,1M,92.0902,89.4964,94.7692,100000,0
+small_lender,rmse_bp,lightgbm,full,81.0831,78.7,83.5573,100000,0
+small_lender,rmse_bp,tabpfn-v4,1M,71.903,69.6271,74.4483,100000,0
+small_lender,rmse_bp,tabpfn-v4,full,68.3266,66.0353,70.9476,100000,0
+small_lender,rmse_bp,tabpfn-v4 minus lightgbm,1M,-20.1873,-21.9812,-18.4072,100000,0
+small_lender,rmse_bp,tabpfn-v4 minus lightgbm,full,-12.7564,-14.1106,-11.3918,100000,0
+small_lender,rmse_bp,lightgbm,1M to full,-11.0072,-12.1514,-9.87557,100000,0
+small_lender,rmse_bp,tabpfn-v4,1M to full,-3.57631,-4.3517,-2.80182,100000,0
+small_lender,rmse_bp,tabpfn-v4 minus lightgbm,1M to full,7.43085,6.21949,8.72669,100000,0
+small_lender,rmse_bp,tabpfn-v4 minus lightgbm,1M against full,-9.1801,-10.5448,-7.80058,100000,0
+small_lender,mae_bp,lightgbm,1M,66.6185,65.35,67.9489,100000,0
+small_lender,mae_bp,lightgbm,full,59.2727,58.1803,60.3457,100000,0
+small_lender,mae_bp,tabpfn-v4,1M,51.242,50.2546,52.2898,100000,0
+small_lender,mae_bp,tabpfn-v4,full,48.461,47.5203,49.4968,100000,0
+small_lender,mae_bp,tabpfn-v4 minus lightgbm,1M,-15.3765,-16.3293,-14.3797,100000,0
+small_lender,mae_bp,tabpfn-v4 minus lightgbm,full,-10.8118,-11.5575,-10.0252,100000,0
+small_lender,mae_bp,lightgbm,1M to full,-7.34575,-8.00529,-6.67994,100000,0
+small_lender,mae_bp,tabpfn-v4,1M to full,-2.78106,-3.20013,-2.37151,100000,0
+small_lender,mae_bp,tabpfn-v4 minus lightgbm,1M to full,4.56469,3.83707,5.27931,100000,0
+small_lender,mae_bp,tabpfn-v4 minus lightgbm,1M against full,-8.03071,-8.77365,-7.2772,100000,0
+small_lender,within_25bp,lightgbm,1M,0.253641,0.24506,0.262394,100000,0
+small_lender,within_25bp,lightgbm,full,0.282024,0.272995,0.291264,100000,0
+small_lender,within_25bp,tabpfn-v4,1M,0.334857,0.325447,0.344463,100000,0
+small_lender,within_25bp,tabpfn-v4,full,0.359307,0.349437,0.368864,100000,0
+small_lender,within_25bp,tabpfn-v4 minus lightgbm,1M,0.0812161,0.0701904,0.0917785,100000,0
+small_lender,within_25bp,tabpfn-v4 minus lightgbm,full,0.0772829,0.0667363,0.0875244,100000,0
+small_lender,within_25bp,lightgbm,1M to full,0.0283831,0.0198408,0.0372874,100000,0
+small_lender,within_25bp,tabpfn-v4,1M to full,0.0244499,0.017495,0.0320967,100000,0
+small_lender,within_25bp,tabpfn-v4 minus lightgbm,1M to full,-0.00393324,-0.0149025,0.00704716,100000,0
+small_lender,within_25bp,tabpfn-v4 minus lightgbm,1M against full,0.052833,0.0425225,0.063163,100000,0

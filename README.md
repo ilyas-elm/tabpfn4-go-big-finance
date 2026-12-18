@@ -8,7 +8,7 @@ On a score where 1.0 is perfect, that is 0.730 against 0.700 at small lenders, a
 
 ![Two line charts of average precision against training rows. TabPFN-4 is above LightGBM, tuned or not, at 100,000, 1 million and 7 million rows, with a much wider gap for applicants at small lenders. Tuned LightGBM, dashed, lies almost on top of the first settings.](plots/hmda_denial_ap.png)
 
-- **TabPFN-4 beat LightGBM at both sizes we tested,** and by most at small lenders.
+- **TabPFN-4 beat LightGBM at every size we tested,** by most at small lenders. It also predicted interest rates more closely.
 - **More rows still help TabPFN-4.** At small lenders its score goes from 0.659 with 100,000 rows to 0.730 with 1 million. With all 7 million, its score rises to 0.769 at small lenders and 0.869 across all applicants.
 - **Cautions.** LightGBM gains *more* from the extra rows than TabPFN-4 does, and TabPFN-4 was run only once per size. Tuning LightGBM did not close the gap.
 
@@ -61,6 +61,22 @@ Hardly. We tried 24 other settings for LightGBM, such as bigger trees and other 
 
 Tuning raised LightGBM's score by 0.001 or less across all applicants, and by 0.007 or less at small lenders. TabPFN-4 stays ahead at every size. With 1 million rows it is still ahead of tuned LightGBM with all 7 million: by 0.004 overall and 0.030 at small lenders. The ranges, and how the settings were chosen, are in the [appendix](APPENDIX.md#tuned-lightgbm).
 
+## The interest rate tells the same story
+
+For the loans that were made, we also asked each model to predict the interest rate. Errors are in basis points: 100 basis points is one percentage point.
+
+![Two line charts of interest-rate error against training rows. TabPFN-4's error is below LightGBM's at 1 million and 4.8 million rows, for all loans and, by more, for loans from small lenders.](plots/hmda_rate_rmse.png)
+
+| Interest rate, the same 100,000 test loans | LightGBM, 1M rows | LightGBM, 4.8M rows | TabPFN-4, 1M rows | TabPFN-4, 4.8M rows |
+|---|---|---|---|---|
+| Typical error, all loans (basis points, lower is better) | 78.3 | 73.3 | 70.1 | **68.3** |
+| Typical error, loans from small lenders | 92.1 | 81.1 | 71.9 | **68.3** |
+| All loans predicted within a quarter of a percentage point, out of 100 (higher is better) | 29.3 | 31.2 | 33.6 | **34.6** |
+
+- **With 1 million rows, TabPFN-4's error is 3.2 basis points smaller than LightGBM's with all 4.8 million** (range 2.8 to 3.5).
+- **More rows help TabPFN-4 a little.** From 1 million to 4.8 million rows its error falls by 1.8 points across all loans and by 3.6 at small lenders. LightGBM's falls by 5.1 and 11.0, so here too LightGBM gains more.
+- LightGBM was not tuned for this task. Ranges and run details are in the [appendix](APPENDIX.md#interest-rates-on-hmda).
+
 ## Why more rows can help
 
 Many methods, LightGBM included, boil their examples down to a set of rules and then put the examples away. TabPFN-4 works more like an analyst with the whole archive on the desk: it doesn't train on your data, it reads the example cases and answers the new one. The question is whether a bigger archive makes for better answers.
@@ -77,8 +93,9 @@ That may be why small lenders gain most. A lender with 700 examples in the full 
 
 - **Overall yes/no calls.** Going from 1 million to 7 million rows gave TabPFN-4 only 0.4 more right answers per 100. On this measure, TabPFN-4 with 1 million rows and LightGBM with 7 million are too close to separate.
 - **TabPFN-4's edge shrinks as rows are added.** LightGBM starts lower and catches up part of the way. With small lenders, the lead in ranking score goes from 0.086 at 1 million rows to 0.069 at 7 million.
+- **The interest rate, with TabPFN-4.** From 1 million to 4.8 million loans its typical error fell by only 1.8 basis points, about 0.02 percentage points.
 - **Spotting money laundering, with LightGBM.** Past about 3 million example transfers, more rows brought no measurable gain. The next section has the details.
-- **Cost.** Each TabPFN-4 run with 1 million rows or more was charged 2,416,084 API tokens, against 93,839 with 100,000 rows. The monthly allowance is 5,000,000. LightGBM trained on all 7 million rows on a laptop in under 20 minutes.
+- **Cost.** Each TabPFN-4 run with 1 million rows or more was charged about 2.4 million API tokens (2,418,936 for the interest rate, 2,416,084 for denial), against 93,839 with 100,000 rows. Prior Labs' standard daily allowance is 5,000,000 tokens: two such runs a day. LightGBM trained on all 7 million rows on a laptop in under 20 minutes.
 
 ## What the model can see matters too
 
@@ -108,6 +125,8 @@ With the sending bank's view, going from 1 million rows to all of them cut the c
 - **LightGBM:** a free, widely used method that builds thousands of small decision trees.
 - **HMDA:** the US Home Mortgage Disclosure Act, which makes lenders publish data on their mortgage applications. We use 2023.
 - **Small lender:** fewer than 1,000 decided applications in 2023. They received 11% of the applications.
+- **Basis point:** one hundredth of a percentage point. A rate of 7.00% and one of 6.75% are 25 basis points apart.
+- **Typical error (RMSE):** the square root of the average squared gap between the predicted and the real interest rate, so large misses count extra.
 - **SAML-D:** a public, computer-generated set of bank transfers, some marked as money laundering.
 
 ## Where things are
@@ -115,5 +134,6 @@ With the sending bank's view, going from 1 million rows to all of them cut the c
 - [APPENDIX.md](APPENDIX.md): setup, run times, job IDs, ranges and limits
 - [results/runs.csv](results/runs.csv): every run
 - [results/hmda_tabpfn_vs_lightgbm.csv](results/hmda_tabpfn_vs_lightgbm.csv): every number in the tables above, with its range
-- [results/findings.md](results/findings.md): all recorded findings, including the interest-rate and SAML-D results
+- [results/hmda_rate_tabpfn_vs_lightgbm.csv](results/hmda_rate_tabpfn_vs_lightgbm.csv): the same for the interest rate
+- [results/findings.md](results/findings.md): all recorded findings, including the SAML-D results
 - [src/gobig](src/gobig): the code

@@ -4,6 +4,7 @@ export PATH := $(CURDIR)/.venv/bin:$(PATH)
 report: .venv/ready   ## comparison, findings and plot from the saved results: no data, no API token
 	$(PY) -c "from gobig import runlog; print(len(runlog.table()), 'runs')"
 	$(PY) -m gobig.decisive compare
+	$(PY) -m gobig.versus compare hmda_rate
 	$(PY) -m gobig.hmda_checks curve
 	$(PY) -m gobig.checks curve
 	$(PY) -m gobig.findings

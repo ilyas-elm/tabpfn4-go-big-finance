@@ -142,7 +142,7 @@ def test_run_details(docs):
     ratio = full["n_train"] / small["n_train"]
     assert f"Prediction took {pred[0] / pred[1]:.1f} times as long for {ratio:.1f} times as many rows" in text
     assert f"Preparing the training rows took {prep[0] / prep[1]:.1f} times as long" in text
-    assert f"charged {full['tokens_charged']:,} API tokens" in docs["README.md"]
+    assert f"{full['tokens_charged']:,} for denial)" in docs["README.md"]
 
 
 def test_lightgbm_times(docs, runs):
@@ -180,7 +180,7 @@ def test_samld_and_rates(docs):
         assert f"| {label} | " + " | ".join(f"{c[f, n]:.3f}" for n in (1_000_000, 3_000_000, 7_946_031)) + " |" in docs["APPENDIX.md"]
     assert f"rises from {c['sender_view', 100_000]:.2f} to {c['sender_view'].max():.2f}" in docs["README.md"]
     assert c["both_sides"].min() > 0.98 and round(c["transaction"].max(), 2) == 0.10
-    r = pd.read_csv(R / "hmda_curve.csv").query("task == 'rate'").set_index("n_train").pool_mae_bp / 100
+    r = pd.read_csv(R / "hmda_curve.csv").query("task == 'rate' and model == 'lightgbm'").set_index("n_train").pool_mae_bp / 100
     assert f"from {r[1_000_000]:.2f} to {r[4_791_256]:.2f} percentage points" in docs["APPENDIX.md"]
 
 
@@ -228,3 +228,44 @@ def test_tuning_appendix(docs, cmp, runs):
     for label, d, q in (("Tuned minus first settings, at full size", f"{LT} minus {LG}", "full"),
                         ("TabPFN-4 at 1M minus tuned LightGBM at full size", f"{V4} minus {LT}", "1M against full")):  # fmt: skip
         assert f"| {label} | " + " | ".join(spread(cmp.loc[(s, "ap", d, q)]) for s in ("all", "small_lender")) + " |" in text
+
+
+def test_interest_rate(docs):
+    text, app = docs["README.md"], docs["APPENDIX.md"]
+    c = pd.read_csv(R / "hmda_rate_tabpfn_vs_lightgbm.csv").set_index(["rows", "metric", "model", "quantity"])
+    v = c.value
+    for seg, label in (("all", "Typical error, all loans (basis points, lower is better)"), ("small_lender", "Typical error, loans from small lenders")):
+        cells = [f"{v[seg, 'rmse_bp', m, q]:.1f}" for m in (LG, V4) for q in ("1M", "full")]
+        assert f"| {label} | {cells[0]} | {cells[1]} | {cells[2]} | {cells[3]} |" in text
+    w = [f"{100 * v['all', 'within_25bp', m, q]:.1f}" for m in (LG, V4) for q in ("1M", "full")]
+    assert f"out of 100 (higher is better) | {w[0]} | {w[1]} | {w[2]} | {w[3]} |" in text
+    for seg in ("all", "small_lender"):  # "predicted interest rates more closely", at every size and at 1M against full
+        assert all(c.hi[seg, m, DIFF, q] < 0 for m in ("rmse_bp", "mae_bp") for q in ("1M", "full", "1M against full"))
+        assert c.lo[seg, "within_25bp", DIFF, "1M against full"] > 0
+        assert c.lo[seg, "rmse_bp", DIFF, "1M to full"] > 0  # LightGBM's error falls more
+        assert c.hi[seg, "rmse_bp", V4, "1M to full"] < 0  # TabPFN-4 still improves measurably
+    x = c.loc[("all", "rmse_bp", DIFF, "1M against full")]
+    assert f"error is {-x.value:.1f} basis points smaller than LightGBM's with all 4.8 million (range {-x.hi:.1f} to {-x.lo:.1f})" in text
+    g = {(m, s): -v[s, "rmse_bp", m, "1M to full"] for m in (V4, LG) for s in ("all", "small_lender")}
+    assert (f"its error falls by {g[V4, 'all']:.1f} points across all loans and by {g[V4, 'small_lender']:.1f} at small lenders. "
+            f"LightGBM's falls by {g[LG, 'all']:.1f} and {g[LG, 'small_lender']:.1f}") in text  # fmt: skip
+    assert f"fell by only {g[V4, 'all']:.1f} basis points, about {g[V4, 'all'] / 100:.2f} percentage points" in text
+    for seg, who in (("all", "All loans"), ("small_lender", "Small lenders")):
+        for m, name in ((V4, "TabPFN-4"), (LG, "LightGBM")):
+            assert (f"| {who} | {name} | {v[seg, 'rmse_bp', m, '1M']:.1f} | {v[seg, 'rmse_bp', m, 'full']:.1f} | "
+                    f"{spread(c.loc[(seg, 'rmse_bp', m, '1M to full')], 1)} |") in app  # fmt: skip
+    for label, q in (("Both at 1M rows", "1M"), ("Both at full size", "full"), ("TabPFN-4 at 1M, LightGBM at full size", "1M against full"),
+                     ("TabPFN-4's change minus LightGBM's, 1M to full", "1M to full")):  # fmt: skip
+        assert f"| {label} | " + " | ".join(spread(c.loc[(s, "rmse_bp", DIFF, q)], 1) for s in ("all", "small_lender")) + " |" in app
+    two = [json.loads((R / "runs" / f"hmda_rate-rate-tabpfn-v4-n{n}-s0.json").read_text()) for n in (4_791_256, 1_000_000)]
+    for label, f in (("Training rows sent", lambda r: f"{r['n_train']:,}"), ("Tokens quoted beforehand", lambda r: f"{r['tokens_quoted']:,}"),
+                     ("Tokens charged", lambda r: f"{r['tokens_charged']:,}"), ("Fit job ID", lambda r: f"`{r['server_fit_id']}`"),
+                     ("Prediction job ID", lambda r: f"`{r['server_predict_id']}`"),
+                     ("Server time, prediction", lambda r: f"{r['server_time']['predict'][0]['predict_s']:.1f} s"),
+                     ("Server time, preparing the training rows", lambda r: f"{r['server_time']['fit']['train_set_transform_s']:.1f} s"),
+                     ("Total time seen from the laptop, with upload", lambda r: f"{r['time']['total_s']:.0f} s")):  # fmt: skip
+        assert f"| {label} | {f(two[0])} | {f(two[1])} |" in app
+    assert all(r["tokens_quoted"] == r["tokens_charged"] for r in two)
+    assert f"charged about 2.4 million API tokens ({two[0]['tokens_charged']:,} for the interest rate, 2,416,084 for denial)" in text
+    pred = [r["server_time"]["predict"][0]["predict_s"] for r in two]
+    assert f"Prediction took {pred[0] / pred[1]:.1f} times as long for {two[0]['n_train'] / two[1]['n_train']:.1f} times as many rows" in app
