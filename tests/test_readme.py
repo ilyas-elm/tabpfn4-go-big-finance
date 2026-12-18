@@ -51,7 +51,7 @@ def test_readme_tables(docs, cmp):
 def test_every_gain_in_the_tables_is_measurable(cmp):
     """README: every step from 1M to 7M rows is larger than the uncertainty from the test applications."""
     gains = cmp[cmp.index.get_level_values("quantity") == "gain"]
-    gains = gains[gains.index.get_level_values("model") != DIFF]
+    gains = gains[gains.index.get_level_values("model").isin([V4, LG])]
     assert len(gains) == 16 and ((gains.lo > 0) | (gains.hi < 0)).all()
 
 
@@ -190,3 +190,41 @@ def test_links_point_at_real_files(docs):
     for text in docs.values():
         for target in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", text):
             assert (ROOT / target).exists(), target
+
+
+LT = "lightgbm-tuned"
+
+
+def test_tuning_side_by_side(docs, cmp, runs):
+    text, v = docs["README.md"], cmp.value
+    for seg, who in (("all", "All applicants"), ("small_lender", "Small lenders")):
+        for m, name in ((LG, "LightGBM, first settings"), (LT, "LightGBM, tuned"), (V4, "TabPFN-4")):
+            assert f"| {who}: {name} | " + " | ".join(f"{v[seg, 'ap', m, q]:.3f}" for q in ("100k", "1M", "full")) + " |" in text
+    effect = {seg: [v[seg, "ap", f"{LT} minus {LG}", q] for q in ("100k", "1M", "full")] for seg in ("all", "small_lender")}
+    assert all(x >= 0 for e in effect.values() for x in e)  # "raised"
+    assert (f"Tuning raised LightGBM's score by {max(effect['all']):.3f} or less across all applicants, and by "
+            f"{max(effect['small_lender']):.3f} or less at small lenders.") in text  # fmt: skip
+    d = f"{V4} minus {LT}"
+    assert f"by {v['all', 'ap', d, '1M against full']:.3f} overall and {v['small_lender', 'ap', d, '1M against full']:.3f} at small lenders" in text
+    for seg in ("all", "small_lender"):  # "stays ahead at every size", and at 1M against tuned LightGBM at 7M
+        assert all(cmp.lo[seg, "ap", d, q] > 0 for q in ("100k", "1M", "full", "1M against full"))
+    assert "with all 7 million, tuned or not" in text and "Tuning LightGBM did not close the gap." in text
+
+
+def test_tuning_appendix(docs, cmp, runs):
+    text = docs["APPENDIX.md"]
+    t = pd.read_csv(R / "hmda_tuning.csv")
+    assert set(t.groupby("n_train").size()) == {25, 4} and t.candidate.max() == 24
+    r = runs[(runs.dataset == "hmda_denial") & runs.model.isin([LG, LT]) & (runs.n_test == 100_000)]
+    assert r.groupby(["n_train", "model"]).size().eq(3).all() and r.model.eq(LT).sum() == 15
+    mean = r.groupby(["n_train", "model"])[["metrics.ap", "metrics.small_lender.ap"]].mean()
+    for n, g in t.groupby("n_train"):
+        g = g.sort_values(["choice_ap", "candidate"], ascending=[False, True])
+        best, first = g.iloc[0], g[g.candidate == 0].iloc[0]
+        assert (r[(r.n_train == n) & (r.model == LT)].tuned_candidate == best.candidate).all()
+        assert (f"| {len(g)} | " in text and f"| {first.choice_ap:.4f} → {best.choice_ap:.4f} | "
+                f"{mean.loc[(n, LG), 'metrics.ap']:.4f} → {mean.loc[(n, LT), 'metrics.ap']:.4f} | "
+                f"{mean.loc[(n, LG), 'metrics.small_lender.ap']:.4f} → {mean.loc[(n, LT), 'metrics.small_lender.ap']:.4f} |") in text  # fmt: skip
+    for label, d, q in (("Tuned minus first settings, at full size", f"{LT} minus {LG}", "full"),
+                        ("TabPFN-4 at 1M minus tuned LightGBM at full size", f"{V4} minus {LT}", "1M against full")):  # fmt: skip
+        assert f"| {label} | " + " | ".join(spread(cmp.loc[(s, "ap", d, q)]) for s in ("all", "small_lender")) + " |" in text

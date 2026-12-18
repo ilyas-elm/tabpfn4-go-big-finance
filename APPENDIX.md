@@ -73,7 +73,7 @@ AP depends on how common denials are, so AP levels should not be compared betwee
 
 ## Baseline: LightGBM
 
-LightGBM 4.7.0 with 63 leaves, learning rate 0.1 and the category columns declared as categories, lender included. The number of trees is chosen by early stopping on a random tenth of the training rows; the model is then refitted on all of them. Every fit stopped before its cap. Settings are the same at every size and **were not tuned further**.
+LightGBM 4.7.0 with 63 leaves, learning rate 0.1 and the category columns declared as categories, lender included. The number of trees is chosen by early stopping on a random tenth of the training rows; the model is then refitted on all of them. Every fit stopped before its cap. Settings are the same at every size. These are the "first settings"; a tuned version follows below.
 
 Three seeds per size; the comparison with TabPFN-4 uses seed 0 for both. Fitting on an Apple M2 laptop with 8 GB of memory:
 
@@ -84,6 +84,37 @@ Three seeds per size; the comparison with TabPFN-4 uses seed 0 for both. Fitting
 | 1,000,000 | 54–60 s | 1,376–1,565 |
 | 3,000,000 | 259–326 s | 3,476–4,363 |
 | 6,996,607 | 1,036–1,145 s | 7,278–8,122 |
+
+### Tuned LightGBM
+
+To check that TabPFN-4's lead is not down to LightGBM's settings, we tuned LightGBM on the choice set, with these rules fixed before any tuned score on the test applications was seen ([src/gobig/tune.py](src/gobig/tune.py)):
+
+- **Candidates:** the first settings and 24 random combinations of 63 to 1,023 leaves, 20 to 300 rows per leaf, 50% to 100% of the columns per tree, an L2 penalty of 0 to 10, and three settings for how finely categories such as the lender are split (`min_data_per_group` 10 to 100, `cat_smooth` 1 to 30, `max_cat_threshold` 32 to 128). They control how LightGBM handles columns with many categories, such as the lender. The same 24 draws at every size.
+- **Not tuned:** the learning rate stayed at 0.1, so that a full-size fit stays under about 20 minutes on the laptop. The number of trees is still chosen by early stopping. Only the denial task was tuned.
+- **Which fits:** every candidate at 100k, 300k and 1M rows. At 3M rows and full size, only the first settings and the three best at 1M.
+- **The choice:** the highest AP on the choice set, all applicants, seed 0. The chosen settings were then fitted with seeds 1 and 2 as well.
+
+Choice-set AP is seed 0. Test AP is the mean of three seeds on the 100,000 test applications. Source: [results/hmda_tuning.csv](results/hmda_tuning.csv), and the `lightgbm-tuned` rows of [results/runs.csv](results/runs.csv).
+
+| Training rows | Candidates fitted | Chosen | Choice-set AP, first → tuned | Test AP, first → tuned | Test AP at small lenders, first → tuned |
+|---|---|---|---|---|---|
+| 100,000 | 25 | 127 leaves, 50 rows per leaf, min_data_per_group 100 | 0.8018 → 0.8032 | 0.8028 → 0.8043 | 0.5913 → 0.5988 |
+| 300,000 | 25 | 255 leaves, 20 rows per leaf, min_data_per_group 100 | 0.8194 → 0.8201 | 0.8208 → 0.8207 | 0.6179 → 0.6207 |
+| 1,000,000 | 25 | 1,023 leaves, 20 rows per leaf, min_data_per_group 30 | 0.8344 → 0.8354 | 0.8361 → 0.8363 | 0.6485 → 0.6489 |
+| 3,000,000 | 4 | 1,023 leaves, 20 rows per leaf, min_data_per_group 30 | 0.8458 → 0.8465 | 0.8479 → 0.8485 | 0.6775 → 0.6817 |
+| 6,996,607 | 4 | 63 leaves, 20 rows per leaf, min_data_per_group 10 | 0.8537 → 0.8540 | 0.8558 → 0.8558 | 0.7013 → 0.7018 |
+
+With ranges, seed 0 (same bootstrap as above):
+
+| AP | All applicants | Small lenders |
+|---|---|---|
+| Tuned minus first settings, at 100k rows | +0.001 (+0.000 to +0.002) | +0.007 (+0.001 to +0.014) |
+| Tuned minus first settings, at 1M rows | +0.001 (+0.000 to +0.002) | +0.004 (−0.003 to +0.010) |
+| Tuned minus first settings, at full size | +0.000 (−0.001 to +0.001) | +0.001 (−0.003 to +0.005) |
+| TabPFN-4 minus tuned LightGBM, both at 100k rows | +0.037 (+0.035 to +0.039) | +0.062 (+0.051 to +0.074) |
+| TabPFN-4 minus tuned LightGBM, both at 1M rows | +0.023 (+0.022 to +0.025) | +0.082 (+0.071 to +0.093) |
+| TabPFN-4 minus tuned LightGBM, both at full size | +0.013 (+0.012 to +0.015) | +0.068 (+0.059 to +0.078) |
+| TabPFN-4 at 1M minus tuned LightGBM at full size | +0.004 (+0.003 to +0.005) | +0.030 (+0.021 to +0.039) |
 
 ## Choices made along the way
 

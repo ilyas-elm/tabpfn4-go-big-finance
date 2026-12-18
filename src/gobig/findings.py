@@ -260,7 +260,13 @@ def tabpfn_section() -> list[str]:
         f"{pred['1M']:.0f} s at 1M rows ({pred['full'] / pred['1M']:.1f} times), for {full.n_train / small.n_train:.1f} times the rows; "
         f"preparing the training rows took {full[sec]:.0f} s against {small[sec]:.0f} s. That fits with more rows being "
         "used, but it is not proof that every row was. `runs.csv`.",
-        "- LightGBM runs with fixed settings and was not tuned further, so its gap to TabPFN-4 could shrink with tuning.",
+        f"- LightGBM tuned on the choice set (`hmda_tuning.csv`), seed 0, TabPFN-4 minus tuned LightGBM: all applications at 1M "
+        f"{ci(get('all', 'tabpfn-v4 minus lightgbm-tuned', '1M'))}, at full size {ci(get('all', 'tabpfn-v4 minus lightgbm-tuned', 'full'))}; "
+        f"small lenders at 1M {ci(get('small_lender', 'tabpfn-v4 minus lightgbm-tuned', '1M'))}, at full size "
+        f"{ci(get('small_lender', 'tabpfn-v4 minus lightgbm-tuned', 'full'))}. TabPFN-4 at 1M minus tuned LightGBM at full size: all "
+        f"{ci(get('all', 'tabpfn-v4 minus lightgbm-tuned', '1M against full'))}, small lenders "
+        f"{ci(get('small_lender', 'tabpfn-v4 minus lightgbm-tuned', '1M against full'))}. Tuned minus first settings at full size: all "
+        f"{ci(get('all', 'lightgbm-tuned minus lightgbm', 'full'))}, small lenders {ci(get('small_lender', 'lightgbm-tuned minus lightgbm', 'full'))}.",
         "",
     ]
     return lines

@@ -39,7 +39,7 @@ def main_plot(path=None):
 
     plt.rcParams.update({"font.size": 11, "text.color": INK, "axes.labelcolor": SOFT, "xtick.color": SOFT, "ytick.color": SOFT})
     fig, axes = plt.subplots(1, 2, figsize=(12.4, 6.7), sharey=True, facecolor=SURFACE)
-    fig.subplots_adjust(left=0.06, right=0.985, top=0.75, bottom=0.175, wspace=0.07)
+    fig.subplots_adjust(left=0.06, right=0.985, top=0.75, bottom=0.2, wspace=0.07)
     for ax, (seg, _, title) in zip(axes, PANELS):
         ax.set_facecolor(SURFACE)
         ax.set_xscale("log")
@@ -56,6 +56,9 @@ def main_plot(path=None):
         ax.set_xlabel("Example decisions given to the model (training rows)")
         ax.set_title(title, loc="left", fontsize=13, fontweight="bold", color=INK, pad=24)
         ax.text(0, 1.025, f"Random guessing would score {guess[seg]:.2f}", transform=ax.transAxes, color=SOFT, fontsize=10.5)
+        tuned = c[(c.rows == seg) & (c.model == "lightgbm-tuned")].sort_values("n_train")
+        ax.plot(tuned.n_train, tuned.ap, color=COLOR["lightgbm"], lw=1.6, dashes=(3, 2), marker="o", ms=6, mfc=SURFACE,
+                mec=COLOR["lightgbm"], mew=1.4, zorder=4)  # fmt: skip
         ax.axvline(config.TABPFN35_MAX_ROWS, color=SOFT, lw=1.5, dashes=(4, 2.7), zorder=1)
         for model in ("lightgbm", "tabpfn-v4"):
             g = c[(c.rows == seg) & (c.model == model)].sort_values("n_train")
@@ -75,7 +78,7 @@ def main_plot(path=None):
     v = c.set_index(["rows", "model", "n_train"]).ap
     axes[0].text(1.13e6, 0.558, "TabPFN-3.5 takes at most 1M rows.\nRight of this line: TabPFN-4 only.", color=SOFT, fontsize=10, linespacing=1.4)
     axes[0].text(9e4, 0.715, "Already strong with 1M rows.\nSeven times more rows add\na small, measurable gain.", va="top", **note)
-    axes[1].text(9e4, 0.835, "With only 1M rows, TabPFN-4\nis already above LightGBM\nwith all 7M.", va="top", **note)
+    axes[1].text(9e4, 0.835, "With only 1M rows, TabPFN-4\nis already above LightGBM\nwith all 7M, tuned or not.", va="top", **note)
     axes[1].text(1.13e6, 0.835, f"More rows still help:\n{v['small_lender', 'tabpfn-v4', 10**6]:.3f} to "
                  f"{v['small_lender', 'tabpfn-v4', full]:.3f}", va="top", **note)  # fmt: skip
     fig.text(0.06, 0.945, "More example decisions make better predictions, most of all for small lenders", fontsize=17, fontweight="bold")
@@ -83,7 +86,8 @@ def main_plot(path=None):
              "Higher is better; 1.0 is perfect (average precision, AP).", fontsize=11.5, color=SOFT)  # fmt: skip
     fig.text(0.06, 0.028, "HMDA 2023, the same 100,000 test applications for every point. Small lender: fewer than 1,000 decided applications "
              "in 2023 (11,001 of the test applications).\nEvery line is one fit per size (seed 0). The orange band is LightGBM's range over "
-             "three seeds; TabPFN-4 was run once per size. The vertical axis starts at 0.55.",
+             "three seeds; TabPFN-4 was run once per size.\nDashed: LightGBM tuned on separate applications, almost on top of its "
+             "first settings. The vertical axis starts at 0.55.",
              fontsize=9.5, color=SOFT, linespacing=1.5)  # fmt: skip
     path = path or config.ROOT / "plots" / "hmda_denial_ap.png"
     path.parent.mkdir(parents=True, exist_ok=True)

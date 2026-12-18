@@ -220,11 +220,17 @@ def compare(reps: int = 2000) -> pd.DataFrame:
     test = pd.read_parquet(test_rows_path())
     y = test.y.to_numpy(dtype=float)
     sizes = {"100k": TINY, "1M": SMALL, "full": full_size()}
+    tuned = {n: runlog.run_id("hmda_denial", TASK, "lightgbm-tuned", n, SEED) for n in sizes.values()}
+    models = ("lightgbm", "tabpfn-v4") + (("lightgbm-tuned",) if all(map(runlog.exists, tuned.values())) else ())
     preds = {}
     for size, n in sizes.items():
-        for model, rid in (("lightgbm", lgbm.hmda_rid(TASK, n, SEED)), ("tabpfn-v4", run_id(n))):
-            preds[model, size] = metrics.hmda_model(TASK, runlog.load_scores(rid), y)
+        for model, rid in (("lightgbm", lgbm.hmda_rid(TASK, n, SEED)), ("tabpfn-v4", run_id(n)), ("lightgbm-tuned", tuned[n])):
+            if model in models:
+                preds[model, size] = metrics.hmda_model(TASK, runlog.load_scores(rid), y)
     sizes_q = (*sizes, "gain", "gain from 100k")
+    pairs = {"tabpfn-v4 minus lightgbm": ("tabpfn-v4", "lightgbm"), "tabpfn-v4 minus lightgbm-tuned": ("tabpfn-v4", "lightgbm-tuned"),
+             "lightgbm-tuned minus lightgbm": ("lightgbm-tuned", "lightgbm")}  # fmt: skip
+    pairs = {k: v for k, v in pairs.items() if set(v) <= set(models)}
     stats = {k: metrics.denial_stats(config.HMDA_REVIEW_SHARES)[k] for k in ("ap", "accuracy@0.5", "precision@0.1", "reviews_to_catch_0.8")}
     masks = {"all": np.ones(len(y)), "small_lender": test.small_lender.to_numpy(dtype=float)}
 
@@ -233,15 +239,16 @@ def compare(reps: int = 2000) -> pd.DataFrame:
         for seg in SEGMENTS:
             for name, f in stats.items():
                 v = {k: f(p, w * masks[seg]) for k, p in preds.items()}
-                for m in ("lightgbm", "tabpfn-v4"):
+                for m in models:
                     for q in sizes:
                         out[seg, name, m, q] = v[m, q]
                     out[seg, name, m, "gain"] = v[m, "full"] - v[m, "1M"]
                     out[seg, name, m, "gain from 100k"] = v[m, "1M"] - v[m, "100k"]
-                for q in sizes_q:
-                    out[seg, name, "tabpfn-v4 minus lightgbm", q] = out[seg, name, "tabpfn-v4", q] - out[seg, name, "lightgbm", q]
-                out[seg, name, "tabpfn-v4 minus lightgbm", "1M against full"] = v["tabpfn-v4", "1M"] - v["lightgbm", "full"]
-                out[seg, name, "tabpfn-v4 minus lightgbm", "100k against 1M"] = v["tabpfn-v4", "100k"] - v["lightgbm", "1M"]
+                for d, (m1, m2) in pairs.items():
+                    for q in sizes_q:
+                        out[seg, name, d, q] = out[seg, name, m1, q] - out[seg, name, m2, q]
+                    out[seg, name, d, "1M against full"] = v[m1, "1M"] - v[m2, "full"]
+                    out[seg, name, d, "100k against 1M"] = v[m1, "100k"] - v[m2, "1M"]
         return out
 
     point, rng = values(np.ones(len(y))), np.random.default_rng(0)

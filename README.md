@@ -2,15 +2,15 @@
 
 A family applies for a mortgage. Will the lender say no?
 
-**Even with 1 million example applications, TabPFN-4 ranks applications by their risk of denial better than LightGBM, a widely used standard method, does with all 7 million. The gap is biggest for applicants at small lenders.**
+**Even with 1 million example applications, TabPFN-4 ranks applications by their risk of denial better than LightGBM, a widely used standard method, does with all 7 million, tuned or not. The gap is biggest for applicants at small lenders.**
 
 On a score where 1.0 is perfect, that is 0.730 against 0.700 at small lenders, and a narrow 0.860 against 0.856 across all applicants.
 
-![Two line charts of average precision against training rows. TabPFN-4 is above LightGBM at 1 million and at 7 million rows, with a much wider gap for applicants at small lenders.](plots/hmda_denial_ap.png)
+![Two line charts of average precision against training rows. TabPFN-4 is above LightGBM, tuned or not, at 100,000, 1 million and 7 million rows, with a much wider gap for applicants at small lenders. Tuned LightGBM, dashed, lies almost on top of the first settings.](plots/hmda_denial_ap.png)
 
 - **TabPFN-4 beat LightGBM at both sizes we tested,** and by most at small lenders.
 - **More rows still help TabPFN-4.** At small lenders its score goes from 0.659 with 100,000 rows to 0.730 with 1 million. With all 7 million, its score rises to 0.769 at small lenders and 0.869 across all applicants.
-- **Three cautions.** LightGBM gains *more* from the extra rows than TabPFN-4 does. TabPFN-4 was run only once per size. LightGBM was not tuned further, and tuning could narrow the gap.
+- **Cautions.** LightGBM gains *more* from the extra rows than TabPFN-4 does, and TabPFN-4 was run only once per size. Tuning LightGBM did not close the gap.
 
 The mortgage data is real and public, but its labels are lenders' decisions. They don't say whether a borrower would have repaid, or whether a decision was fair.
 
@@ -45,6 +45,21 @@ All four columns are scored on the same 100,000 applications, held back from eve
 For scale, always answering "approved" would be right 85.3 times out of 100 at small lenders and 75.0 times overall.
 
 Every step from 1 million to 7 million rows in these tables is larger than the uncertainty from the choice of test applications. The ranges are in the [appendix](APPENDIX.md#results-with-ranges).
+
+## Did tuning LightGBM change this?
+
+Hardly. We tried 24 other settings for LightGBM, such as bigger trees and other ways of handling the lender column. At each size we kept the one that scored best on a separate set of 499,769 applications, never on the test applications.
+
+| Ranking score (AP) | 100k rows | 1M rows | 7M rows |
+|---|---|---|---|
+| All applicants: LightGBM, first settings | 0.803 | 0.836 | 0.856 |
+| All applicants: LightGBM, tuned | 0.804 | 0.837 | 0.856 |
+| All applicants: TabPFN-4 | 0.841 | 0.860 | 0.869 |
+| Small lenders: LightGBM, first settings | 0.589 | 0.644 | 0.700 |
+| Small lenders: LightGBM, tuned | 0.596 | 0.648 | 0.701 |
+| Small lenders: TabPFN-4 | 0.659 | 0.730 | 0.769 |
+
+Tuning raised LightGBM's score by 0.001 or less across all applicants, and by 0.007 or less at small lenders. TabPFN-4 stays ahead at every size. With 1 million rows it is still ahead of tuned LightGBM with all 7 million: by 0.004 overall and 0.030 at small lenders. The ranges, and how the settings were chosen, are in the [appendix](APPENDIX.md#tuned-lightgbm).
 
 ## Why more rows can help
 

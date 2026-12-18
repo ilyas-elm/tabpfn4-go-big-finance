@@ -37,7 +37,7 @@ SPACE = {
     "min_data_in_leaf": [20, 50, 100, 300],
     "feature_fraction": [0.5, 0.7, 0.8, 1.0],
     "lambda_l2": [0.0, 1.0, 10.0],
-    # How finely categories such as the lender are split. The defaults (100, 10, 32) merge small lenders.
+    # How LightGBM handles columns with many categories, such as the lender. Defaults: 100, 10, 32.
     "min_data_per_group": [10, 30, 100],
     "cat_smooth": [1.0, 10.0, 30.0],
     "max_cat_threshold": [32, 64, 128],
