@@ -175,7 +175,7 @@ def test_samld_and_rates(docs):
     assert s.change_hi < 0 and o.change_lo < 0 < o.change_hi
     assert f"falls by {-s.change:,.0f} (95% range {-s.change_hi:,.0f} to {-s.change_lo:,.0f})" in docs["APPENDIX.md"]
     assert f"falls by {-o.change:,.0f}, with a range from {-o.change_lo:,.0f} fewer to {o.change_hi:,.0f} more" in docs["APPENDIX.md"]
-    c = pd.read_csv(R / "samld_curve.csv").set_index(["feature_set", "n_train"]).window_ap
+    c = pd.read_csv(R / "samld_curve.csv").query("model == 'lightgbm'").set_index(["feature_set", "n_train"]).window_ap
     for label, f in (("Sending bank's view (main setup)", "sender_view"), ("Both accounts' history", "both_sides"), ("The transfer alone", "transaction")):
         assert f"| {label} | " + " | ".join(f"{c[f, n]:.3f}" for n in (1_000_000, 3_000_000, 7_946_031)) + " |" in docs["APPENDIX.md"]
     assert f"rises from {c['sender_view', 100_000]:.2f} to {c['sender_view'].max():.2f}" in docs["README.md"]
@@ -292,3 +292,35 @@ def test_sizes_tuning_line_and_limits(docs, cmp, runs):
             f"with all rows), and not for the interest rate, where TabPFN-4's error is {100 * share:.0f}% lower") in text  # fmt: skip
     assert "default limits are 5,000,000 tokens a day and 5,000,000 a month" in text
     assert "every size" not in text and "every size" not in docs["APPENDIX.md"]
+
+
+def test_samld_tabpfn(docs, runs):
+    text, app = docs["README.md"], docs["APPENDIX.md"]
+    c = pd.read_csv(R / "samld_tabpfn_vs_lightgbm.csv").set_index(["rows", "metric", "model", "quantity"])
+    v, A9 = c.value, "alerts_to_catch_0.9"
+    ap = [f"{v['all', 'ap', m, q]:.3f}" for m in (LG, V4) for q in ("1M", "full")]
+    al = [f"{v['all', A9, m, q]:,.0f}" for m in (LG, V4) for q in ("1M", "full")]
+    assert f"| Ranking score (AP, higher is better) | {' | '.join(ap)} |" in text
+    assert f"to catch 90% of the laundering (fewer is better) | {' | '.join(al)} |" in text
+    x, g, o = (c.loc[k] for k in (("all", "ap", DIFF, "1M against full"), ("all", "ap", V4, "1M to full"), ("other", "ap", V4, "1M to full")))
+    assert x.lo > 0 and g.lo > 0 and o.lo < 0 < o.hi and c.lo["shortcut", "ap", V4, "1M to full"] > 0
+    assert f"already scores above LightGBM with all 7.9 million, by {x.value:.3f} (range {x.lo:.3f} to {x.hi:.3f})" in text
+    assert f"its score rose by {g.value:.3f} (range {g.lo:.3f} to {g.hi:.3f})" in text
+    assert f"({signed(o.value)}, range {signed(o.lo)} to {signed(o.hi)})" in text
+    for q in ("1M", "full"):  # "ranked simulated money-laundering transfers better, with 1 million and 7.9 million"
+        assert c.lo["all", "ap", DIFF, q] > 0 and c.hi["all", A9, DIFF, q] < 0
+    a9 = c.loc[("all", A9, V4, "1M to full")]
+    assert a9.lo < 0 < a9.hi and f"fell by only {-a9.value:.0f} transfers, too little to measure" in text
+    lg = runs[(runs.dataset == "samld") & (runs.feature_set == "sender_view") & (runs.model == LG) & (runs.n_test == 121_813) & (runs.n_train == 7_946_031)]
+    assert lg.set_index("seed")["metrics.ap"].idxmax() == 0
+    assert f"at 7.9 million rows it was the best of three ({lg['metrics.ap'].min():.3f} to {lg['metrics.ap'].max():.3f})" in text
+    seg = {"all": "All cases", "shortcut": "Cases the shortcut flags", "other": "Other cases"}
+    for s, who in seg.items():
+        for m, name in ((V4, "TabPFN-4"), (LG, "LightGBM")):
+            assert f"| {who} | {name} | {v[s, 'ap', m, '1M']:.3f} | {v[s, 'ap', m, 'full']:.3f} | {spread(c.loc[(s, 'ap', m, '1M to full')])} |" in app
+    assert "| TabPFN-4 at 1M, LightGBM at full size | " + " | ".join(spread(c.loc[(s, "ap", DIFF, "1M against full")]) for s in seg) + " |" in app
+    rs = [json.loads((R / "runs" / f"samld-laundering-tabpfn-v4-n{n}-s0-sender_view.json").read_text()) for n in (7_946_031, 1_000_000)]
+    for label, f in (("Fit job ID", lambda r: f"`{r['server_fit_id']}`"), ("Prediction job ID", lambda r: f"`{r['server_predict_id']}`"),
+                     ("Tokens charged", lambda r: f"{r['tokens_charged']:,}"), ("Server time, prediction", lambda r: f"{r['server_time']['predict'][0]['predict_s']:.1f} s")):  # fmt: skip
+        assert f"| {label} | {f(rs[0])} | {f(rs[1])} |" in app
+    assert all(r["tokens_quoted"] == r["tokens_charged"] and r["n_test"] == 121_813 for r in rs)

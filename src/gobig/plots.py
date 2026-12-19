@@ -197,7 +197,59 @@ def rate_plot(path=None):
     return path
 
 
+
+def samld_tabpfn_plot(path=None):
+    """SAML-D, the sending bank's view: AP by training rows for both models on the locked test set."""
+    r = pd.read_csv(config.RESULTS / "runs.csv", low_memory=False)
+    r = r[(r.dataset == "samld") & (r.feature_set == "sender_view") & (r.n_test == config.SAMLD_TEST_NEGATIVES + 1_813)
+          & r.model.isin(list(COLOR))]  # fmt: skip
+    full = int(r.n_train.max())
+    plt.rcParams.update({"font.size": 11, "text.color": INK, "axes.labelcolor": SOFT, "xtick.color": SOFT, "ytick.color": SOFT})
+    fig, ax = plt.subplots(figsize=(10.4, 6.5), facecolor=SURFACE)
+    fig.subplots_adjust(left=0.07, right=0.8, top=0.78, bottom=0.215)
+    ax.set_facecolor(SURFACE)
+    ax.set_xscale("log")
+    ax.set_xlim(8e4, full * 1.15)
+    ax.set_ylim(0, 1.0)
+    ax.grid(axis="y", color=GRID, lw=1)
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.spines["bottom"].set_color(GRID)
+    ax.tick_params(length=0, pad=6)
+    ax.xaxis.set_major_locator(FixedLocator([1e5, 3e5, 1e6, 3e6, full]))
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.set_xticklabels(["100k", "300k", "1M", "3M", "7.9M"])
+    ax.set_xlabel("Example transfers given to the model (training rows)")
+    ax.axvline(config.TABPFN35_MAX_ROWS, color=SOFT, lw=1.5, dashes=(4, 2.7), zorder=1)
+    ax.text(1.1e6, 0.07, "TabPFN-3.5 takes at most 1M rows.\nRight of this line: TabPFN-4 only.", color=SOFT, fontsize=10, linespacing=1.4)
+    for model in ("lightgbm", "tabpfn-v4"):
+        g = r[r.model == model].groupby("n_train")["metrics.ap"]
+        seed0 = r[(r.model == model) & (r.seed == 0)].set_index("n_train")["metrics.ap"].sort_index()
+        if seed0.empty:
+            continue
+        if model == "lightgbm":
+            ax.fill_between(g.min().index, g.min(), g.max(), color=COLOR[model], alpha=0.18, lw=0)
+        ax.plot(seed0.index, seed0, color=COLOR[model], lw=2, marker="o", ms=9, mec=SURFACE, mew=1.5, zorder=3)
+        up = model == "tabpfn-v4" and seed0.iloc[-1] >= r[(r.model == "lightgbm") & (r.seed == 0) & (r.n_train == full)]["metrics.ap"].max()
+        ax.annotate(f"{NAME[model]}\n{seed0.iloc[-1]:.3f}", (seed0.index[-1], seed0.iloc[-1]), xytext=(12, 4 if up else -4),
+                    textcoords="offset points", va="bottom" if up else "top", fontsize=11, fontweight="bold", linespacing=1.2,
+                    annotation_clip=False)  # fmt: skip
+    fig.text(0.07, 0.935, "Spotting money laundering: TabPFN-4 against LightGBM", fontsize=17, fontweight="bold")
+    fig.text(0.07, 0.865, "How well each model ranks bank transfers by their chance of being laundering, seeing only what the sending\n"
+             "bank sees. Higher is better; 1.0 is perfect (average precision, AP).", fontsize=11.5, color=SOFT, va="center", linespacing=1.4)  # fmt: skip
+    fig.text(0.07, 0.03, "SAML-D, computer-generated data. The same test set for every point: all 1,813 laundering transfers from 1 July to "
+             "23 August 2023\nand 120,000 of the other transfers, weighted to stand for all 1,557,008. Every line is one fit per size "
+             "(seed 0). The orange band\nis LightGBM's range over three seeds; TabPFN-4 was run once per size. Random guessing would score "
+             "0.001.", fontsize=9.5, color=SOFT, linespacing=1.5)  # fmt: skip
+    path = path or config.ROOT / "plots" / "samld_tabpfn_ap.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=160, facecolor=SURFACE, metadata={"Software": None})
+    plt.close(fig)
+    return path
+
+
 if __name__ == "__main__":
     print(main_plot())
     print(samld_plot())
     print(rate_plot())
+    print(samld_tabpfn_plot())

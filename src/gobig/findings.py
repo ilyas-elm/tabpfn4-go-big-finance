@@ -272,46 +272,56 @@ def tabpfn_section() -> list[str]:
     return lines
 
 
-def rate_section() -> list[str]:
-    """HMDA interest rate, TabPFN-4 next to LightGBM at each size both have, seed 0. `gobig.versus`."""
-    t = pd.read_csv(config.RESULTS / "hmda_rate_tabpfn_vs_lightgbm.csv")
+VERSUS = {
+    "hmda_rate": dict(
+        title="TabPFN-4 on the HMDA interest rate", unit="test loans", segments={"all": "All loans", "small_lender": "Small lenders"},
+        metrics={"rmse_bp": (1, ".1f", "bp"), "mae_bp": (1, ".1f", "bp"), "within_25bp": (100, ".1f", "points per 100 loans")},
+        note="Errors in basis points; lower is better.", tail="LightGBM was not tuned for the interest rate."),
+    "samld": dict(
+        title="TabPFN-4 on SAML-D, the sending bank's view", unit="test transfers (all 1,813 laundering, 120,000 others weighted)",
+        segments={"all": "All cases", "shortcut": "Cases the shortcut flags", "other": "Other cases"},
+        metrics={"ap": (1, ".3f", "AP"), "alerts_to_catch_0.9": (1, ",.0f", "alerts"), "recall@0.005": (100, ".1f", "% of laundering caught")},
+        note="Intervals resample whole sending accounts.", tail="LightGBM seed 0 was the best of its three seeds at full size on this test set."),
+}  # fmt: skip
+
+
+def versus_section(task: str) -> list[str]:
+    """TabPFN-4 next to LightGBM at each size both have, seed 0, from `gobig.versus`."""
+    cfg = VERSUS[task]
+    t = pd.read_csv(config.RESULTS / f"{task}_tabpfn_vs_lightgbm.csv")
     d = "tabpfn-v4 minus lightgbm"
 
     def ci(metric, seg, model, q):
         x = _row(t, rows=seg, metric=metric, model=model, quantity=q)
-        k, f = (100, ".1f") if metric.startswith("within") else (1, ".1f")
+        k, f, _ = cfg["metrics"][metric]
         return f"{k * x.value:+{f}} (95% CI {k * x.lo:+{f}} to {k * x.hi:+{f}})".replace("-", "−")
 
     sizes = [q for q in ("100k", "300k", "1M", "3M", "full") if q in set(t.quantity)]
     lines = [
-        "# Recorded findings: TabPFN-4 on the HMDA interest rate",
+        f"# Recorded findings: {cfg['title']}",
         "",
-        f"One TabPFN-4 fit per size, seed 0, on the same {_n(t.test_rows.iloc[0])} test loans as LightGBM with seed 0. "
-        "Errors in basis points; lower is better. 95% bootstrap intervals over test loans; they do not cover the seed. "
-        "`hmda_rate_tabpfn_vs_lightgbm.csv`.",
+        f"One TabPFN-4 fit per size, seed 0, on the same {_n(t.test_rows.iloc[0])} {cfg['unit']} as LightGBM with seed 0. "
+        f"{cfg['note']} 95% bootstrap intervals; they do not cover the seed. `{task}_tabpfn_vs_lightgbm.csv`.",
         "",
-        "| Loans | Metric | Model | " + " | ".join(sizes) + " |",
+        "| Rows | Metric | Model | " + " | ".join(sizes) + " |",
         "|---|---|---|" + "---|" * len(sizes),
     ]
-    for seg, label in (("all", "All loans"), ("small_lender", "Small lenders")):
-        for metric in ("rmse_bp", "mae_bp", "within_25bp"):
+    for seg, label in cfg["segments"].items():
+        for metric, (k, f, _) in cfg["metrics"].items():
             for m, name in (("tabpfn-v4", "TabPFN-4"), ("lightgbm", "LightGBM")):
-                k = 100 if metric.startswith("within") else 1
-                cells = [f"{k * _row(t, rows=seg, metric=metric, model=m, quantity=q).value:.1f}" for q in sizes]
+                cells = [f"{k * _row(t, rows=seg, metric=metric, model=m, quantity=q).value:{f}}" for q in sizes]
                 lines.append(f"| {label} | {metric} | {name} | " + " | ".join(cells) + " |")
     lines.append("")
     pairs = [q for q in set(t.quantity) if " to " in q or " against " in q]
-    for seg, label in (("all", "All loans"), ("small_lender", "Small lenders")):
-        for metric in ("rmse_bp", "mae_bp", "within_25bp"):
-            unit = "points per 100 loans" if metric.startswith("within") else "bp"
-            parts = [f"{q}: TabPFN-4 minus LightGBM {ci(metric, seg, d, q)}" for q in sizes if q in set(t.quantity)]
+    for seg, label in cfg["segments"].items():
+        for metric, (_, _, unit) in cfg["metrics"].items():
+            parts = [f"{q}: TabPFN-4 minus LightGBM {ci(metric, seg, d, q)}" for q in sizes]
             parts += [f"{q}: TabPFN-4 {ci(metric, seg, 'tabpfn-v4', q)}, LightGBM {ci(metric, seg, 'lightgbm', q)}, "
                       f"difference {ci(metric, seg, d, q)}" for q in sorted(pairs) if " to " in q]  # fmt: skip
             parts += [f"TabPFN-4 at {q.replace(' against ', ', LightGBM at ')}: {ci(metric, seg, d, q)}" for q in sorted(pairs) if " against " in q]
             lines.append(f"- {label}, {metric} ({unit}). " + "; ".join(parts) + ".")
-    lines += ["- LightGBM was not tuned for the interest rate.", ""]
+    lines += [f"- {cfg['tail']}", ""]
     return lines
-
 
 def build() -> str:
     r = config.RESULTS
@@ -395,8 +405,9 @@ def build() -> str:
         lines += [""] + hmda_section()
     if (r / "hmda_tabpfn_vs_lightgbm.csv").exists():
         lines += tabpfn_section()
-    if (r / "hmda_rate_tabpfn_vs_lightgbm.csv").exists():
-        lines += rate_section()
+    for task in VERSUS:
+        if (r / f"{task}_tabpfn_vs_lightgbm.csv").exists():
+            lines += versus_section(task)
     return "\n".join(lines).rstrip("\n") + "\n"
 
 

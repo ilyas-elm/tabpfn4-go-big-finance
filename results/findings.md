@@ -112,9 +112,9 @@ One fit per size, seed 0, on the same 100,000 test applications as LightGBM with
 
 # Recorded findings: TabPFN-4 on the HMDA interest rate
 
-One TabPFN-4 fit per size, seed 0, on the same 100,000 test loans as LightGBM with seed 0. Errors in basis points; lower is better. 95% bootstrap intervals over test loans; they do not cover the seed. `hmda_rate_tabpfn_vs_lightgbm.csv`.
+One TabPFN-4 fit per size, seed 0, on the same 100,000 test loans as LightGBM with seed 0. Errors in basis points; lower is better. 95% bootstrap intervals; they do not cover the seed. `hmda_rate_tabpfn_vs_lightgbm.csv`.
 
-| Loans | Metric | Model | 100k | 1M | full |
+| Rows | Metric | Model | 100k | 1M | full |
 |---|---|---|---|---|---|
 | All loans | rmse_bp | TabPFN-4 | 75.9 | 70.1 | 68.3 |
 | All loans | rmse_bp | LightGBM | 90.9 | 78.3 | 73.3 |
@@ -136,3 +136,39 @@ One TabPFN-4 fit per size, seed 0, on the same 100,000 test loans as LightGBM wi
 - Small lenders, mae_bp (bp). 100k: TabPFN-4 minus LightGBM −17.0 (95% CI −18.2 to −15.9); 1M: TabPFN-4 minus LightGBM −15.4 (95% CI −16.3 to −14.4); full: TabPFN-4 minus LightGBM −10.8 (95% CI −11.6 to −10.0); 100k to 1M: TabPFN-4 −9.5 (95% CI −10.3 to −8.6), LightGBM −11.1 (95% CI −12.1 to −10.2), difference +1.7 (95% CI +0.7 to +2.7); 1M to full: TabPFN-4 −2.8 (95% CI −3.2 to −2.4), LightGBM −7.3 (95% CI −8.0 to −6.7), difference +4.6 (95% CI +3.8 to +5.3); TabPFN-4 at 100k, LightGBM at 1M: −5.9 (95% CI −6.7 to −5.0); TabPFN-4 at 1M, LightGBM at full: −8.0 (95% CI −8.8 to −7.3).
 - Small lenders, within_25bp (points per 100 loans). 100k: TabPFN-4 minus LightGBM +4.9 (95% CI +3.9 to +5.9); 1M: TabPFN-4 minus LightGBM +8.1 (95% CI +7.0 to +9.2); full: TabPFN-4 minus LightGBM +7.7 (95% CI +6.7 to +8.8); 100k to 1M: TabPFN-4 +5.3 (95% CI +4.3 to +6.2), LightGBM +2.1 (95% CI +1.1 to +3.0), difference +3.2 (95% CI +1.9 to +4.5); 1M to full: TabPFN-4 +2.4 (95% CI +1.7 to +3.2), LightGBM +2.8 (95% CI +2.0 to +3.7), difference −0.4 (95% CI −1.5 to +0.7); TabPFN-4 at 100k, LightGBM at 1M: +2.9 (95% CI +1.9 to +3.8); TabPFN-4 at 1M, LightGBM at full: +5.3 (95% CI +4.3 to +6.3).
 - LightGBM was not tuned for the interest rate.
+
+# Recorded findings: TabPFN-4 on SAML-D, the sending bank's view
+
+One TabPFN-4 fit per size, seed 0, on the same 121,813 test transfers (all 1,813 laundering, 120,000 others weighted) as LightGBM with seed 0. Intervals resample whole sending accounts. 95% bootstrap intervals; they do not cover the seed. `samld_tabpfn_vs_lightgbm.csv`.
+
+| Rows | Metric | Model | 1M | full |
+|---|---|---|---|---|
+| All cases | ap | TabPFN-4 | 0.872 | 0.892 |
+| All cases | ap | LightGBM | 0.773 | 0.836 |
+| All cases | alerts_to_catch_0.9 | TabPFN-4 | 2,683 | 2,592 |
+| All cases | alerts_to_catch_0.9 | LightGBM | 4,058 | 3,215 |
+| All cases | recall@0.005 | TabPFN-4 | 99.2 | 99.4 |
+| All cases | recall@0.005 | LightGBM | 95.7 | 98.0 |
+| Cases the shortcut flags | ap | TabPFN-4 | 0.798 | 0.839 |
+| Cases the shortcut flags | ap | LightGBM | 0.658 | 0.740 |
+| Cases the shortcut flags | alerts_to_catch_0.9 | TabPFN-4 | 2,193 | 2,038 |
+| Cases the shortcut flags | alerts_to_catch_0.9 | LightGBM | 4,036 | 2,829 |
+| Cases the shortcut flags | recall@0.005 | TabPFN-4 | 99.4 | 99.7 |
+| Cases the shortcut flags | recall@0.005 | LightGBM | 95.4 | 97.9 |
+| Other cases | ap | TabPFN-4 | 0.890 | 0.887 |
+| Other cases | ap | LightGBM | 0.804 | 0.877 |
+| Other cases | alerts_to_catch_0.9 | TabPFN-4 | 1,320 | 1,942 |
+| Other cases | alerts_to_catch_0.9 | LightGBM | 1,826 | 1,397 |
+| Other cases | recall@0.005 | TabPFN-4 | 99.3 | 99.5 |
+| Other cases | recall@0.005 | LightGBM | 98.0 | 99.1 |
+
+- All cases, ap (AP). 1M: TabPFN-4 minus LightGBM +0.098 (95% CI +0.077 to +0.120); full: TabPFN-4 minus LightGBM +0.056 (95% CI +0.040 to +0.073); 1M to full: TabPFN-4 +0.020 (95% CI +0.007 to +0.033), LightGBM +0.062 (95% CI +0.039 to +0.085), difference −0.042 (95% CI −0.064 to −0.020); TabPFN-4 at 1M, LightGBM at full: +0.036 (95% CI +0.017 to +0.055).
+- All cases, alerts_to_catch_0.9 (alerts). 1M: TabPFN-4 minus LightGBM −1,375 (95% CI −1,960 to −908); full: TabPFN-4 minus LightGBM −623 (95% CI −999 to −376); 1M to full: TabPFN-4 −91 (95% CI −376 to +117), LightGBM −843 (95% CI −1,323 to −389), difference +753 (95% CI +260 to +1,272); TabPFN-4 at 1M, LightGBM at full: −532 (95% CI −960 to −272).
+- All cases, recall@0.005 (% of laundering caught). 1M: TabPFN-4 minus LightGBM +3.5 (95% CI +2.3 to +4.6); full: TabPFN-4 minus LightGBM +1.4 (95% CI +0.7 to +2.3); 1M to full: TabPFN-4 +0.2 (95% CI −0.2 to +0.8), LightGBM +2.3 (95% CI +1.3 to +3.2), difference −2.0 (95% CI −3.1 to −0.9); TabPFN-4 at 1M, LightGBM at full: +1.2 (95% CI +0.4 to +2.0).
+- Cases the shortcut flags, ap (AP). 1M: TabPFN-4 minus LightGBM +0.140 (95% CI +0.106 to +0.174); full: TabPFN-4 minus LightGBM +0.099 (95% CI +0.072 to +0.126); 1M to full: TabPFN-4 +0.041 (95% CI +0.018 to +0.062), LightGBM +0.082 (95% CI +0.043 to +0.118), difference −0.041 (95% CI −0.077 to −0.002); TabPFN-4 at 1M, LightGBM at full: +0.058 (95% CI +0.026 to +0.090).
+- Cases the shortcut flags, alerts_to_catch_0.9 (alerts). 1M: TabPFN-4 minus LightGBM −1,842 (95% CI −2,660 to −1,271); full: TabPFN-4 minus LightGBM −791 (95% CI −1,142 to −519); 1M to full: TabPFN-4 −156 (95% CI −376 to +13), LightGBM −1,207 (95% CI −1,894 to −688), difference +1,051 (95% CI +480 to +1,804); TabPFN-4 at 1M, LightGBM at full: −636 (95% CI −1,012 to −337).
+- Cases the shortcut flags, recall@0.005 (% of laundering caught). 1M: TabPFN-4 minus LightGBM +4.0 (95% CI +2.7 to +5.6); full: TabPFN-4 minus LightGBM +1.8 (95% CI +0.9 to +2.7); 1M to full: TabPFN-4 +0.3 (95% CI −0.2 to +0.8), LightGBM +2.5 (95% CI +1.5 to +3.9), difference −2.2 (95% CI −3.7 to −1.1); TabPFN-4 at 1M, LightGBM at full: +1.4 (95% CI +0.6 to +2.4).
+- Other cases, ap (AP). 1M: TabPFN-4 minus LightGBM +0.086 (95% CI +0.056 to +0.118); full: TabPFN-4 minus LightGBM +0.010 (95% CI −0.006 to +0.025); 1M to full: TabPFN-4 −0.003 (95% CI −0.024 to +0.016), LightGBM +0.073 (95% CI +0.044 to +0.105), difference −0.076 (95% CI −0.110 to −0.044); TabPFN-4 at 1M, LightGBM at full: +0.013 (95% CI −0.008 to +0.032).
+- Other cases, alerts_to_catch_0.9 (alerts). 1M: TabPFN-4 minus LightGBM −506 (95% CI −895 to −39); full: TabPFN-4 minus LightGBM +545 (95% CI −947 to +908); 1M to full: TabPFN-4 +623 (95% CI −402 to +1,129), LightGBM −428 (95% CI −856 to +1,350), difference +1,051 (95% CI −623 to +1,570); TabPFN-4 at 1M, LightGBM at full: −78 (95% CI −1,661 to +428).
+- Other cases, recall@0.005 (% of laundering caught). 1M: TabPFN-4 minus LightGBM +1.3 (95% CI −0.0 to +2.9); full: TabPFN-4 minus LightGBM +0.4 (95% CI −0.5 to +1.3); 1M to full: TabPFN-4 +0.2 (95% CI −0.5 to +1.0), LightGBM +1.1 (95% CI +0.0 to +2.4), difference −0.9 (95% CI −2.6 to +0.4); TabPFN-4 at 1M, LightGBM at full: +0.2 (95% CI −1.3 to +1.4).
+- LightGBM seed 0 was the best of its three seeds at full size on this test set.
