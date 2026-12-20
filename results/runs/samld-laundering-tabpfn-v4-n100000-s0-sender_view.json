@@ -1,0 +1,173 @@
+{
+ "run_id": "samld-laundering-tabpfn-v4-n100000-s0-sender_view",
+ "dataset": "samld",
+ "period": "test",
+ "task": "laundering",
+ "model": "tabpfn-v4",
+ "feature_set": "sender_view",
+ "n_train": 100000,
+ "is_full": false,
+ "n_train_positives": 78,
+ "n_features": 33,
+ "seed": 0,
+ "n_test": 121813,
+ "n_test_positives": 1813,
+ "metrics": {
+  "ap": 0.7646404410596782,
+  "by_case": {
+   "shortcut": {
+    "cases": 1255,
+    "ap_part": 0.5092119935068005,
+    "ap_alone": 0.6624728436585989,
+    "alerts_to_catch_0.9": 3594.762666666686,
+    "recall@0.001": 0.5933416733067739
+   },
+   "other": {
+    "cases": 558,
+    "ap_part": 0.2554284475528779,
+    "ap_alone": 0.7543711530147127,
+    "alerts_to_catch_0.9": 3291.8393333333483,
+    "recall@0.001": 0.6917562724014337
+   }
+  },
+  "alerts_to_catch_0.5": 1127.0761333333328,
+  "alerts_to_catch_0.8": 2475.4302666666695,
+  "alerts_to_catch_0.9": 4213.738266666693,
+  "alerts_to_catch_0.95": 6964.2769333334,
+  "recall@0.001": 0.6236314396028688,
+  "precision@0.001": 0.7253198410850253,
+  "typology_recall_macro@0.001": 0.5499860997794543,
+  "typologies_mostly_caught@0.001": 11,
+  "typology_recall@0.001": {
+   "Behavioural_Change_1": 1.0,
+   "Behavioural_Change_2": 1.0,
+   "Bipartite": 0.38461538461538464,
+   "Cash_Withdrawal": 0.3453815261044177,
+   "Cycle": 0.2653061224489796,
+   "Deposit-Send": 0.7257142857142858,
+   "Fan_In": 0.4358974358974359,
+   "Fan_Out": 0.6612903225806451,
+   "Gather-Scatter": 0.5764705882352941,
+   "Layered_Fan_In": 0.5309734513274337,
+   "Layered_Fan_Out": 0.6176470588235294,
+   "Over-Invoicing": 0.0,
+   "Scatter-Gather": 0.56,
+   "Single_large": 0.0,
+   "Smurfing": 1.0,
+   "Stacked Bipartite": 0.5652173913043478,
+   "Structuring": 0.6812501291989695
+  },
+  "recall@0.005": 0.9569773855488142,
+  "precision@0.005": 0.22260413479161714,
+  "typology_recall_macro@0.005": 0.8901225131988504,
+  "typologies_mostly_caught@0.005": 15,
+  "typology_recall@0.005": {
+   "Behavioural_Change_1": 1.0,
+   "Behavioural_Change_2": 1.0,
+   "Bipartite": 1.0,
+   "Cash_Withdrawal": 0.9036144578313253,
+   "Cycle": 0.9795918367346939,
+   "Deposit-Send": 0.96,
+   "Fan_In": 1.0,
+   "Fan_Out": 0.9838709677419355,
+   "Gather-Scatter": 0.9882352941176471,
+   "Layered_Fan_In": 0.9911504424778761,
+   "Layered_Fan_Out": 0.9607843137254902,
+   "Over-Invoicing": 0.0,
+   "Scatter-Gather": 1.0,
+   "Single_large": 0.4,
+   "Smurfing": 1.0,
+   "Stacked Bipartite": 0.9855072463768116,
+   "Structuring": 0.979328165374677
+  },
+  "recall@0.01": 0.9834528405956977,
+  "precision@0.01": 0.11438131767534329,
+  "typology_recall_macro@0.01": 0.935697831307258,
+  "typologies_mostly_caught@0.01": 16,
+  "typology_recall@0.01": {
+   "Behavioural_Change_1": 1.0,
+   "Behavioural_Change_2": 1.0,
+   "Bipartite": 1.0,
+   "Cash_Withdrawal": 0.9678714859437751,
+   "Cycle": 1.0,
+   "Deposit-Send": 0.9942857142857143,
+   "Fan_In": 1.0,
+   "Fan_Out": 0.9838709677419355,
+   "Gather-Scatter": 1.0,
+   "Layered_Fan_In": 1.0,
+   "Layered_Fan_Out": 0.9803921568627451,
+   "Over-Invoicing": 0.25,
+   "Scatter-Gather": 1.0,
+   "Single_large": 0.7428571428571429,
+   "Smurfing": 1.0,
+   "Stacked Bipartite": 0.9927536231884058,
+   "Structuring": 0.9948320413436692
+  }
+ },
+ "rows_check": "not reported",
+ "tokens_charged": 110551,
+ "server_predict_id": "01a290d1-5fba-7482-9364-455edddd8358",
+ "finished_utc": "2026-12-20T00:19:38+00:00",
+ "where": "Darwin-arm64",
+ "cpus": 8,
+ "model_version": "v4",
+ "client_version": "0.11.5",
+ "n_estimators": 4,
+ "tokens_quoted": 110551,
+ "time": {
+  "upload_s": 1.6138704160002817,
+  "fit_wait_s": 1.7539526250002382,
+  "predict_s": 9.056353124997258,
+  "resumed": false,
+  "total_s": 12.424176165997778
+ },
+ "requests": 1,
+ "server_time": {
+  "fit": {
+   "elapsed_s": 1.664,
+   "queue_wait_s": 0.262,
+   "train_set_transform_s": 1.401,
+   "fit_s": 0.0
+  },
+  "predict": [
+   {
+    "test_set_transform_queue_wait_s": 0.277,
+    "test_set_transform_s": 0.288,
+    "predict_queue_wait_s": 0.0,
+    "predict_s": 5.996
+   }
+  ]
+ },
+ "server_subsample_samples": null,
+ "server_fit_id": "01a290d1-542e-7982-98f3-857a8e060582",
+ "server_meta": {
+  "test_set_num_rows": 121813,
+  "test_set_num_cols": 33,
+  "n_estimators": 4,
+  "billing_model_version": "v4",
+  "execution_mode": "standard",
+  "cache_outcome": "not_requested",
+  "task": "classification",
+  "package_version": "10.3.0",
+  "tabpfn_config": {
+   "n_estimators": 4,
+   "categorical_features_indices": [
+    28,
+    29,
+    30,
+    31,
+    32
+   ],
+   "random_state": 0,
+   "inference_config": {
+    "TRANSFORM_DATES": false,
+    "TRANSFORM_TEXT": false
+   },
+   "inference_precision": "auto",
+   "ignore_pretraining_limits": false,
+   "fit_mode": "fit_preprocessors",
+   "model_path": "/app/tabpfn_models/tabpfn-v4-20261116.safetensors",
+   "balance_probabilities": false
+  }
+ }
+}
