@@ -272,6 +272,29 @@ def tabpfn_section() -> list[str]:
     return lines
 
 
+def seeds_section() -> list[str]:
+    """HMDA denial: TabPFN-4 with seeds 0 and 1 at 1M and full size, next to LightGBM's three seeds."""
+    t = pd.read_csv(config.RESULTS / "hmda_seeds.csv", dtype={"seed": str})
+
+    def get(seg, model, seed, q):
+        return _row(t, rows=seg, model=model, seed=seed, quantity=q)
+
+    def ci(x):
+        return f"{x.value:+.4f} (95% CI {x.lo:+.4f} to {x.hi:+.4f})".replace("-", "−")
+
+    lines = ["# Recorded findings: a second TabPFN-4 seed on HMDA denial", "",
+             "AP on the same 100,000 test applications. Intervals resample test applications only. `hmda_seeds.csv`.", ""]
+    for seg, label in (("all", "All applications"), ("small_lender", "Small lenders")):
+        tab = ", ".join(f"seed {k}: 1M {get(seg, 'tabpfn-v4', k, '1M').value:.4f}, full {get(seg, 'tabpfn-v4', k, 'full').value:.4f}" for k in ("0", "1"))
+        lg = ", ".join(f"seed {k}: 1M {get(seg, 'lightgbm', k, '1M').value:.4f}, full {get(seg, 'lightgbm', k, 'full').value:.4f}" for k in ("0", "1", "2"))
+        lines.append(f"- {label}. TabPFN-4 {tab}. LightGBM {lg}. TabPFN-4 seed 1 minus seed 0: at 1M "
+                     f"{ci(get(seg, 'tabpfn-v4', '1 minus 0', '1M'))}, at full size {ci(get(seg, 'tabpfn-v4', '1 minus 0', 'full'))}, gain "
+                     f"{ci(get(seg, 'tabpfn-v4', '1 minus 0', 'gain'))}. TabPFN-4 at 1M minus LightGBM at full size, seed 0 "
+                     f"{ci(get(seg, 'tabpfn-v4 minus lightgbm', '0', '1M against full'))}, seed 1 "
+                     f"{ci(get(seg, 'tabpfn-v4 minus lightgbm', '1', '1M against full'))}.")  # fmt: skip
+    return lines + [""]
+
+
 VERSUS = {
     "hmda_rate": dict(
         title="TabPFN-4 on the HMDA interest rate", unit="test loans", segments={"all": "All loans", "small_lender": "Small lenders"},
@@ -405,6 +428,8 @@ def build() -> str:
         lines += [""] + hmda_section()
     if (r / "hmda_tabpfn_vs_lightgbm.csv").exists():
         lines += tabpfn_section()
+    if (r / "hmda_seeds.csv").exists():
+        lines += seeds_section()
     for task in VERSUS:
         if (r / f"{task}_tabpfn_vs_lightgbm.csv").exists():
             lines += versus_section(task)

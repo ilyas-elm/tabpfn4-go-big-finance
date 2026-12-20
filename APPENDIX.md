@@ -60,6 +60,41 @@ One comparison is a tie: yes/no calls for all applicants, TabPFN-4 at 1M rows mi
 
 AP depends on how common denials are, so AP levels should not be compared between the two groups (25.0% denied overall, 14.7% at small lenders).
 
+### A second TabPFN-4 seed
+
+On 20 December 2026 we ran TabPFN-4 again on denial with seed 1, at full size and at 1M rows. At 1M rows a new seed draws a different random million applications; at full size the rows are the same and only the model's own randomness changes. Both runs were made by `gobig.sweep`. Source: [results/hmda_seeds.csv](results/hmda_seeds.csv), from `.venv/bin/python -m gobig.decisive seeds`.
+
+| Seed 1 | Full size | 1M rows |
+|---|---|---|
+| Training rows sent | 6,996,607 | 1,000,000 |
+| Server time, preparing the training rows | 178.5 s | 25.9 s |
+| Server time, prediction | 715.7 s | 76.6 s |
+| Tokens quoted beforehand | 2,416,084 | 2,416,084 |
+| Tokens charged | 2,416,084 | 2,416,085 |
+| Training rows used, according to the server | not reported | not reported |
+| Fit job ID | `01a290d1-a641-7cd0-89d2-c001a6df7dae` | `01a290df-a8a0-7a31-825c-a4a3f1ad7bcd` |
+| Prediction job ID | `01a290d4-8b3e-7943-9edc-63deef121658` | `01a290e0-1a9b-79e1-8fe2-00edeb3bd557` |
+
+The 1M run was charged one token more than quoted. Prediction took 9.3 times as long at full size.
+
+| AP | Model | 1M rows | Full size | Gain, 1M to full |
+|---|---|---|---|---|
+| All applicants | TabPFN-4, seed 0 | 0.860 | 0.869 | +0.009 (+0.008 to +0.010) |
+| All applicants | TabPFN-4, seed 1 | 0.861 | 0.869 | +0.009 (+0.008 to +0.009) |
+| All applicants | TabPFN-4, seed 1 minus seed 0 | +0.0005 (−0.0003 to +0.0012) | −0.0001 (−0.0003 to +0.0002) | −0.0005 (−0.0013 to +0.0003) |
+| All applicants | LightGBM, seeds 0 to 2 | 0.8356 to 0.8369 | 0.8556 to 0.8560 | |
+| Small lenders | TabPFN-4, seed 0 | 0.730 | 0.769 | +0.039 (+0.031 to +0.047) |
+| Small lenders | TabPFN-4, seed 1 | 0.737 | 0.768 | +0.031 (+0.024 to +0.039) |
+| Small lenders | TabPFN-4, seed 1 minus seed 0 | +0.0063 (−0.0012 to +0.0138) | −0.0010 (−0.0029 to +0.0008) | −0.0073 (−0.0150 to +0.0003) |
+| Small lenders | LightGBM, seeds 0 to 2 | 0.6444 to 0.6514 | 0.7000 to 0.7025 | |
+
+| AP, same seed for both models | All applicants | Small lenders |
+|---|---|---|
+| TabPFN-4 at 1M minus LightGBM at full size, seed 0 | +0.004 (+0.003 to +0.006) | +0.030 (+0.021 to +0.039) |
+| TabPFN-4 at 1M minus LightGBM at full size, seed 1 | +0.005 (+0.003 to +0.006) | +0.034 (+0.026 to +0.043) |
+
+The ranges here cover the choice of test applications, as above. Two seeds are too few to say how far TabPFN-4 can move with the seed; they show only that in these two runs the gaps to LightGBM stayed above zero.
+
 ## Data: HMDA 2023
 
 - **Source:** the CFPB's public 2023 loan-level file. Size and SHA-256 of the copy used are in [results/hmda_source.csv](results/hmda_source.csv). The CFPB has since changed the file behind the same address, so `make hmda-data` downloads the exact copy used here from this repo's releases and stops if its fingerprint differs. The CFPB page remains the original source.
@@ -232,7 +267,7 @@ A negative difference means TabPFN-4's error is smaller. The last two rows are p
 
 ## Limits
 
-- One TabPFN-4 seed per size: three sizes for each task. The shape of its curves between them is unknown, and so is whether they level off before the full size.
+- One TabPFN-4 seed per size, except denial at 1M rows and full size, which have two: three sizes for each task. The shape of its curves between them is unknown, and so is whether they level off before the full size.
 - One year of one country's data, with a random split. This does not test how the models hold up as conditions change.
 - TabPFN-3.5 was not run. Its 1M-row limit, and TabPFN-4's 10M, are from Prior Labs' documentation.
 - Labels are lenders' decisions, including any bias in them. Fairness was not measured.

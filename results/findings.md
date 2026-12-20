@@ -110,6 +110,13 @@ One fit per size, seed 0, on the same 100,000 test applications as LightGBM with
 - The server does not report how many training rows it used (`rows_check`: not reported). Its settings for the run list no row subsampling. The full-size prediction took 712 s of server time against 74 s at 1M rows (9.6 times), for 7.0 times the rows; preparing the training rows took 181 s against 26 s. That fits with more rows being used, but it is not proof that every row was. `runs.csv`.
 - LightGBM tuned on the choice set (`hmda_tuning.csv`), seed 0, TabPFN-4 minus tuned LightGBM: all applications at 1M +0.023 (95% CI +0.022 to +0.025), at full size +0.013 (95% CI +0.012 to +0.015); small lenders at 1M +0.082 (95% CI +0.071 to +0.093), at full size +0.068 (95% CI +0.059 to +0.078). TabPFN-4 at 1M minus tuned LightGBM at full size: all +0.004 (95% CI +0.003 to +0.005), small lenders +0.030 (95% CI +0.021 to +0.039). Tuned minus first settings at full size: all +0.000 (95% CI −0.001 to +0.001), small lenders +0.001 (95% CI −0.003 to +0.005).
 
+# Recorded findings: a second TabPFN-4 seed on HMDA denial
+
+AP on the same 100,000 test applications. Intervals resample test applications only. `hmda_seeds.csv`.
+
+- All applications. TabPFN-4 seed 0: 1M 0.8601, full 0.8692, seed 1: 1M 0.8606, full 0.8691. LightGBM seed 0: 1M 0.8357, full 0.8556, seed 1: 1M 0.8356, full 0.8560, seed 2: 1M 0.8369, full 0.8558. TabPFN-4 seed 1 minus seed 0: at 1M +0.0005 (95% CI −0.0003 to +0.0012), at full size −0.0001 (95% CI −0.0003 to +0.0002), gain −0.0005 (95% CI −0.0013 to +0.0003). TabPFN-4 at 1M minus LightGBM at full size, seed 0 +0.0045 (95% CI +0.0033 to +0.0055), seed 1 +0.0046 (95% CI +0.0035 to +0.0057).
+- Small lenders. TabPFN-4 seed 0: 1M 0.7303, full 0.7691, seed 1: 1M 0.7366, full 0.7681. LightGBM seed 0: 1M 0.6444, full 0.7000, seed 1: 1M 0.6496, full 0.7025, seed 2: 1M 0.6514, full 0.7014. TabPFN-4 seed 1 minus seed 0: at 1M +0.0063 (95% CI −0.0012 to +0.0138), at full size −0.0010 (95% CI −0.0029 to +0.0008), gain −0.0073 (95% CI −0.0150 to +0.0003). TabPFN-4 at 1M minus LightGBM at full size, seed 0 +0.0303 (95% CI +0.0210 to +0.0395), seed 1 +0.0341 (95% CI +0.0255 to +0.0434).
+
 # Recorded findings: TabPFN-4 on the HMDA interest rate
 
 One TabPFN-4 fit per size, seed 0, on the same 100,000 test loans as LightGBM with seed 0. Errors in basis points; lower is better. 95% bootstrap intervals; they do not cover the seed. `hmda_rate_tabpfn_vs_lightgbm.csv`.

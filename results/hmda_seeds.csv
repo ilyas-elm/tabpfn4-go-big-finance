@@ -1,0 +1,41 @@
+rows,model,seed,quantity,metric,value,lo,hi,test_rows
+all,tabpfn-v4,0,1M,ap,0.860079,0.856768,0.86349,100000
+all,tabpfn-v4,1,1M,ap,0.860553,0.857297,0.863946,100000
+all,lightgbm,0,1M,ap,0.835706,0.832063,0.839568,100000
+all,lightgbm,1,1M,ap,0.835604,0.831872,0.839494,100000
+all,lightgbm,2,1M,ap,0.836881,0.833228,0.840654,100000
+all,tabpfn-v4,0,full,ap,0.869185,0.866087,0.872399,100000
+all,tabpfn-v4,1,full,ap,0.869118,0.865942,0.872392,100000
+all,lightgbm,0,full,ap,0.855627,0.852348,0.859104,100000
+all,lightgbm,1,full,ap,0.855998,0.852754,0.859478,100000
+all,lightgbm,2,full,ap,0.855827,0.852482,0.85926,100000
+all,tabpfn-v4,0,gain,ap,0.00910572,0.00835994,0.00986497,100000
+all,tabpfn-v4,1,gain,ap,0.00856478,0.00777716,0.00935924,100000
+all,lightgbm,0,gain,ap,0.0199211,0.0187202,0.0211978,100000
+all,lightgbm,1,gain,ap,0.0203943,0.0192213,0.0215949,100000
+all,lightgbm,2,gain,ap,0.0189456,0.0177601,0.0202123,100000
+all,tabpfn-v4,1 minus 0,1M,ap,0.000474388,-0.000340313,0.00122457,100000
+all,tabpfn-v4,1 minus 0,full,ap,-6.65494e-05,-0.00032086,0.000181819,100000
+all,tabpfn-v4,1 minus 0,gain,ap,-0.000540938,-0.00130745,0.000302726,100000
+all,tabpfn-v4 minus lightgbm,0,1M against full,ap,0.00445199,0.00333865,0.00550679,100000
+all,tabpfn-v4 minus lightgbm,1,1M against full,ap,0.00455548,0.0034901,0.00565691,100000
+small_lender,tabpfn-v4,0,1M,ap,0.730307,0.711084,0.748462,100000
+small_lender,tabpfn-v4,1,1M,ap,0.73661,0.717504,0.754758,100000
+small_lender,lightgbm,0,1M,ap,0.644378,0.620939,0.665425,100000
+small_lender,lightgbm,1,1M,ap,0.649609,0.626605,0.671336,100000
+small_lender,lightgbm,2,1M,ap,0.651446,0.628208,0.673369,100000
+small_lender,tabpfn-v4,0,full,ap,0.769111,0.751047,0.786727,100000
+small_lender,tabpfn-v4,1,full,ap,0.768079,0.750094,0.785423,100000
+small_lender,lightgbm,0,full,ap,0.700033,0.679299,0.719919,100000
+small_lender,lightgbm,1,full,ap,0.702477,0.681093,0.722411,100000
+small_lender,lightgbm,2,full,ap,0.701403,0.68065,0.721207,100000
+small_lender,tabpfn-v4,0,gain,ap,0.0388042,0.030532,0.0472691,100000
+small_lender,tabpfn-v4,1,gain,ap,0.0314688,0.0242711,0.038927,100000
+small_lender,lightgbm,0,gain,ap,0.0556554,0.0466752,0.0647889,100000
+small_lender,lightgbm,1,gain,ap,0.052868,0.0443208,0.0616298,100000
+small_lender,lightgbm,2,gain,ap,0.0499567,0.0415311,0.0590066,100000
+small_lender,tabpfn-v4,1 minus 0,1M,ap,0.00630315,-0.00115349,0.0137856,100000
+small_lender,tabpfn-v4,1 minus 0,full,ap,-0.00103219,-0.00291278,0.00081883,100000
+small_lender,tabpfn-v4,1 minus 0,gain,ap,-0.00733534,-0.0149894,0.00034605,100000
+small_lender,tabpfn-v4 minus lightgbm,0,1M against full,ap,0.0302732,0.0210171,0.03948,100000
+small_lender,tabpfn-v4 minus lightgbm,1,1M against full,ap,0.034133,0.0255359,0.0434126,100000

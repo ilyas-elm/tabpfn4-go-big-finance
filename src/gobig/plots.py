@@ -86,8 +86,8 @@ def main_plot(path=None):
              "Higher is better; 1.0 is perfect (average precision, AP).", fontsize=11.5, color=SOFT)  # fmt: skip
     fig.text(0.06, 0.028, "HMDA 2023, the same 100,000 test applications for every point. Small lender: fewer than 1,000 decided applications "
              "in 2023 (11,001 of the test applications).\nEvery line is one fit per size (seed 0). The orange band is LightGBM's range over "
-             "three seeds; TabPFN-4 was run once per size.\nDashed: LightGBM tuned on separate applications, almost on top of its "
-             "first settings. The vertical axis starts at 0.55.",
+             "three seeds. TabPFN-4 was run twice at 1M and 7M rows (the runs differed by 0.006 or less),\nonce at 100k. Dashed: LightGBM tuned on separate "
+             "applications, almost on top of its first settings. The vertical axis starts at 0.55.",
              fontsize=9.5, color=SOFT, linespacing=1.5)  # fmt: skip
     path = path or config.ROOT / "plots" / "hmda_denial_ap.png"
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -98,6 +98,30 @@ def test_comparison_puts_both_models_on_the_same_rows(setup, monkeypatch):
     assert run["n_train"] == 1000 and run["n_test"] == 200 and run["tokens_charged"] == 0
 
 
+def test_seeds_compares_each_seed_on_the_same_rows(setup, monkeypatch):
+    server_says(monkeypatch, {"status": "completed"})
+    monkeypatch.setattr(Fake, "_last_meta", {})
+    monkeypatch.setattr(lgbm, "HMDA_MAX_TREES", {"denial": 20, "rate": 20})
+    monkeypatch.setattr(decisive, "TINY", 500)
+    lgbm.run_hmda(hmda.table_path(), "denial", [500, 1000, config.FULL], [0, 1, 2], memory_gb=0.5)
+    for seed in (0, 1):
+        monkeypatch.setattr(decisive, "SEED", seed)
+        for n in (config.FULL, 1000):
+            decisive.run(setup, n, 1000)
+    monkeypatch.setattr(decisive, "SEED", 0)
+    decisive.export()
+    monkeypatch.setattr(config, "DATA", config.DATA / "gone")  # needs only results/
+    d = decisive.seeds(reps=20).set_index(["rows", "model", "seed", "quantity"]).value
+    runs = {k: json.loads((config.RESULTS / "runs" / f"{runlog.run_id('hmda_denial', 'denial', 'tabpfn-v4', 1000, k)}.json").read_text())
+            for k in (0, 1)}  # fmt: skip
+    assert d["small_lender", "tabpfn-v4", "1", "1M"] == pytest.approx(runs[1]["metrics"]["small_lender"]["ap"], abs=1e-5)
+    assert d["all", "tabpfn-v4", "1 minus 0", "1M"] == pytest.approx(runs[1]["metrics"]["ap"] - runs[0]["metrics"]["ap"], abs=1e-5)
+    light = json.loads((config.RESULTS / "runs" / f"{lgbm.hmda_rid('denial', setup.n_train, 2)}.json").read_text())
+    assert d["all", "lightgbm", "2", "full"] == pytest.approx(light["metrics"]["ap"], abs=1e-5)
+    assert d["all", "tabpfn-v4 minus lightgbm", "1", "1M against full"] == pytest.approx(
+        d["all", "tabpfn-v4", "1", "1M"] - d["all", "lightgbm", "1", "full"])
+
+
 def test_both_runs_full_then_small_and_goes_on_without_a_row_count(setup, monkeypatch):
     server_says(monkeypatch, {"status": "completed"})
     monkeypatch.setattr(Fake, "_last_meta", {})

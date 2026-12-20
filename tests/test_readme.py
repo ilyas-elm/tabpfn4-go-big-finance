@@ -346,3 +346,23 @@ def test_samld_100k(docs):
                     f" | {spread(c.loc[(s, 'ap', m, '100k to 1M')])} | {spread(c.loc[(s, 'ap', m, '1M to full')])} |") in app  # fmt: skip
     r = json.loads((R / "runs" / "samld-laundering-tabpfn-v4-n100000-s0-sender_view.json").read_text())
     assert r["tokens_quoted"] == r["tokens_charged"] and f"`{r['server_fit_id']}`" in app
+
+
+
+def test_second_seed(docs, runs):
+    text, app = docs["README.md"], docs["APPENDIX.md"]
+    d = pd.read_csv(R / "hmda_seeds.csv", dtype={"seed": str}).set_index(["rows", "model", "seed", "quantity"])
+    moved = max(abs(d.value[s, V4, "1 minus 0", q]) for s in ("all", "small_lender") for q in ("1M", "full"))
+    assert f"where the two runs differed by {moved:.3f} or less" in text and f"Its scores moved by {moved:.3f} or less" in text
+    h = {s: d.loc[(s, "tabpfn-v4 minus lightgbm", k, "1M against full")] for s in ("all", "small_lender") for k in ("1",)}
+    assert all(d.lo[s, "tabpfn-v4 minus lightgbm", k, "1M against full"] > 0 for s in ("all", "small_lender") for k in ("0", "1"))
+    assert f"by {h['all'].value:.3f} overall and {h['small_lender'].value:.3f} at small lenders. Every other TabPFN-4 number is a single run." in text
+    s0 = runs[(runs.dataset == "hmda_denial") & (runs.model == V4) & (runs.seed == 1)]
+    assert sorted(s0.n_train) == [1_000_000, 6_996_607]
+    for k in ("0", "1"):
+        assert f"| Small lenders | TabPFN-4, seed {k} | {d.value['small_lender', V4, k, '1M']:.3f} | {d.value['small_lender', V4, k, 'full']:.3f} | {spread(d.loc[('small_lender', V4, k, 'gain')])} |" in app
+    r1 = [json.loads((R / "runs" / f"hmda_denial-denial-tabpfn-v4-n{n}-s1.json").read_text()) for n in (6_996_607, 1_000_000)]
+    for label, f in (("Tokens quoted beforehand", lambda r: f"{r['tokens_quoted']:,}"), ("Tokens charged", lambda r: f"{r['tokens_charged']:,}"),
+                     ("Fit job ID", lambda r: f"`{r['server_fit_id']}`"), ("Prediction job ID", lambda r: f"`{r['server_predict_id']}`")):  # fmt: skip
+        assert f"| {label} | {f(r1[0])} | {f(r1[1])} |" in app
+    assert r1[1]["tokens_charged"] - r1[1]["tokens_quoted"] == 1 and "The 1M run was charged one token more than quoted." in app

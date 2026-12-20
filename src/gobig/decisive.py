@@ -204,10 +204,59 @@ def export() -> None:
     if test_rows_path().exists() and not pd.read_parquet(test_rows_path()).equals(out):
         raise SystemExit("These test applications differ from the ones TabPFN-4 was scored on, so the saved TabPFN-4 scores don't fit "
                          "them. Rebuild the HMDA table with `make hmda-data`.")  # fmt: skip
-    for n in (TINY, SMALL, ds.n_train):
-        rid = lgbm.hmda_rid(TASK, n, SEED)
-        runlog.save_scores(rid, np.load(lgbm.hmda_score_path(rid, "test"))[at])
+    for n, seed in [(TINY, SEED), (SMALL, SEED), (ds.n_train, SEED)] + [(n, k) for n in (SMALL, ds.n_train) for k in (1, 2)]:
+        rid = lgbm.hmda_rid(TASK, n, seed)
+        if seed == SEED or lgbm.hmda_score_path(rid, "test").exists():  # the other seeds feed only `seeds`
+            runlog.save_scores(rid, np.load(lgbm.hmda_score_path(rid, "test"))[at])
     out.to_parquet(test_rows_path(), index=False)
+
+
+SEEDS_TABPFN, SEEDS_LIGHTGBM = (0, 1), (0, 1, 2)
+
+
+def seeds(reps: int = 2000) -> pd.DataFrame:
+    """How much a result moves with the seed: TabPFN-4 with seeds 0 and 1, LightGBM with seeds 0 to 2, at 1M and full.
+
+    A seed picks a different random 1M rows; at full size every seed has the same rows, and the seed only
+    changes the model's own randomness. Quantities per model and seed: the value at each size and the gain
+    from 1M to full; "seed 1 minus seed 0" for TabPFN-4; and TabPFN-4 at 1M minus LightGBM at full with the
+    same seed. Test rows are resampled, the same draw for everything."""
+    test = pd.read_parquet(test_rows_path())
+    y = test.y.to_numpy(dtype=float)
+    sizes = {"1M": SMALL, "full": full_size()}
+    preds = {}
+    for size, n in sizes.items():
+        for k in SEEDS_TABPFN:
+            preds["tabpfn-v4", k, size] = metrics.hmda_model(TASK, runlog.load_scores(runlog.run_id("hmda_denial", TASK, "tabpfn-v4", n, k)), y)
+        for k in SEEDS_LIGHTGBM:
+            preds["lightgbm", k, size] = metrics.hmda_model(TASK, runlog.load_scores(lgbm.hmda_rid(TASK, n, k)), y)
+    ap = metrics.denial_stats(config.HMDA_REVIEW_SHARES)["ap"]
+    masks = {"all": np.ones(len(y)), "small_lender": test.small_lender.to_numpy(dtype=float)}
+
+    def values(w):
+        out = {}
+        for seg, m in masks.items():
+            v = {key: ap(p, w * m) for key, p in preds.items()}
+            for (model, k, size), x in v.items():
+                out[seg, model, k, size] = x
+            for model, ks in (("tabpfn-v4", SEEDS_TABPFN), ("lightgbm", SEEDS_LIGHTGBM)):
+                for k in ks:
+                    out[seg, model, k, "gain"] = v[model, k, "full"] - v[model, k, "1M"]
+            for q in (*sizes, "gain"):
+                out[seg, "tabpfn-v4", "1 minus 0", q] = out[seg, "tabpfn-v4", 1, q] - out[seg, "tabpfn-v4", 0, q]
+            for k in SEEDS_TABPFN:
+                out[seg, "tabpfn-v4 minus lightgbm", k, "1M against full"] = v["tabpfn-v4", k, "1M"] - v["lightgbm", k, "full"]
+        return out
+
+    rng = np.random.default_rng(0)
+    point = values(np.ones(len(y)))
+    boot = np.array([list(values(rng.poisson(1.0, len(y)).astype(float)).values()) for _ in range(reps)])
+    lo, hi = np.nanpercentile(boot, [2.5, 97.5], axis=0)
+    df = pd.DataFrame([dict(zip(("rows", "model", "seed", "quantity"), key)) | {"metric": "ap", "value": x, "lo": a, "hi": b}
+                       for (key, x), a, b in zip(point.items(), lo, hi)])  # fmt: skip
+    df = df.assign(seed=df.seed.astype(str), test_rows=len(y))
+    df.to_csv(config.RESULTS / "hmda_seeds.csv", index=False, float_format="%.6g")
+    return df
 
 
 def compare(reps: int = 2000) -> pd.DataFrame:
@@ -276,10 +325,10 @@ def compare(reps: int = 2000) -> pd.DataFrame:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices=["lightgbm", "check", "full", "small", "tiny", "both", "export", "compare"])
+    p.add_argument("step", choices=["lightgbm", "check", "full", "small", "tiny", "both", "export", "compare", "seeds"])
     p.add_argument("--rows-not-reported-ok", action="store_true", help="allow `small` when the server did not say how many rows it used")
     a = p.parse_args()
-    free = {"compare": compare, "lightgbm": lightgbm_check, "export": export}
+    free = {"compare": compare, "lightgbm": lightgbm_check, "export": export, "seeds": seeds}
     if a.step in free:
         free[a.step]()
         return

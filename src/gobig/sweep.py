@@ -304,7 +304,7 @@ def main() -> None:
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("step", choices=["check", "run", "next"])
-    p.add_argument("--last-day", default="2026-12-22", help="no run starts after this UTC date")
+    p.add_argument("--last-day", default="9999-12-31", help="no run starts after this UTC date")
     a = p.parse_args()
     api.load_token()
     if a.step == "run":

@@ -10,7 +10,7 @@ On a score where 1.0 is perfect, that is 0.730 against 0.700 at small lenders, a
 
 - **TabPFN-4 beat LightGBM with 100,000, 1 million and 7 million rows, the three sizes we tested,** by most at small lenders. It was also ahead on interest rates (with 100,000, 1 million and 4.8 million rows) and on simulated money laundering (with 100,000, 1 million and 7.9 million).
 - **More rows still help TabPFN-4.** At small lenders its score goes from 0.659 with 100,000 rows to 0.730 with 1 million. With all 7 million, its score rises to 0.769 at small lenders and 0.869 across all applicants.
-- **Cautions.** LightGBM gains *more* from the extra rows than TabPFN-4 does, and TabPFN-4 was run only once per size. Tuning LightGBM did not close the gap.
+- **Cautions.** LightGBM gains *more* from the extra rows than TabPFN-4 does. Tuning LightGBM did not close the gap. TabPFN-4 was run twice only for denial with 1 million and 7 million rows, where the two runs differed by 0.006 or less; every other TabPFN-4 number is one run.
 
 The mortgage data is real and public, but its labels are lenders' decisions. They don't say whether a borrower would have repaid, or whether a decision was fair.
 
@@ -129,7 +129,7 @@ We then gave TabPFN-4 the sending bank's view. Both models are scored on one fix
 
 ## What this does not show
 
-- **How much TabPFN-4 varies between runs.** Our API budget covered one run per size. LightGBM, run three times per size, moved by at most 0.007 on the small-lender ranking score at these two sizes.
+- **How much TabPFN-4 varies between runs, beyond one check.** For denial we ran TabPFN-4 a second time with 1 million and 7 million rows. Its scores moved by 0.006 or less, and with the second run TabPFN-4 at 1 million rows was again ahead of LightGBM at 7 million: by 0.005 overall and 0.034 at small lenders. Every other TabPFN-4 number is a single run. LightGBM, run three times per size, moved by at most 0.007 on the small-lender ranking score at these two sizes.
 - **That every one of the 7 million rows was used.** The server does not report a row count. The signs fit with it, but they are not proof: see the [appendix](APPENDIX.md#did-the-server-use-all-7-million-rows).
 - **How TabPFN-3.5 would score.** We did not run it. TabPFN-4's score at 1 million rows is TabPFN-4's own, not a stand-in for TabPFN-3.5's.
 - **A forecast.** The public file has no application dates, so the test applications are a random sample from the same year as the examples.

@@ -25,7 +25,7 @@ DENIAL, RATE, SAMLD = "hmda_denial", "hmda_rate", "samld"
 # (step, task, model, training rows, seed), in the user's order of priority; 0 means full size. HMDA denial
 # with TabPFN-4 at full size and at 1M rows, seed 0, was run on 2026-12-14, at 100k rows on 2026-12-17.
 # The queue keeps this order strictly: a run that does not fit today waits for tomorrow, and no later
-# run goes ahead of it. None starts after LAST_RUN_DAY.
+# run goes ahead of it. The project's runs all finished on 2026-12-20.
 PLAN = [
     ("1. Denial, 100k rows", DENIAL, "v4", 100_000, 0),
     ("2. Interest rate, full vs 1M", RATE, "v4", 0, 0),
@@ -37,7 +37,7 @@ PLAN = [
     ("6. Denial, second seed", DENIAL, "v4", 0, 1),
     ("6. Denial, second seed", DENIAL, "v4", 1_000_000, 1),
 ]  # fmt: skip
-LAST_RUN_DAY = "2026-12-20"  # UTC
+LAST_RUN_DAY = "9999-12-31"  # UTC; no cap now. The last run of this project was on 2026-12-20.
 DAILY_TOKENS = 5_000_000
 COST_TRAIN = (100_000, 300_000, 1_000_000, 3_000_000, FULL_ROWS["samld"])
 COST_TEST = (10_000, 100_000, 300_000, 1_000_000)
