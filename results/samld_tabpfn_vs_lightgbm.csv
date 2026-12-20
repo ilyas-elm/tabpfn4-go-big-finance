@@ -1,90 +1,153 @@
 rows,metric,model,quantity,value,lo,hi,test_rows,seed
+all,ap,lightgbm,100k,0.426259,0.377126,0.483898,121813,0
 all,ap,lightgbm,1M,0.773462,0.734614,0.809397,121813,0
 all,ap,lightgbm,full,0.835863,0.803526,0.866411,121813,0
+all,ap,tabpfn-v4,100k,0.76464,0.724228,0.805412,121813,0
 all,ap,tabpfn-v4,1M,0.871763,0.843884,0.896226,121813,0
 all,ap,tabpfn-v4,full,0.891829,0.866654,0.91542,121813,0
+all,ap,tabpfn-v4 minus lightgbm,100k,0.338382,0.291408,0.380635,121813,0
 all,ap,tabpfn-v4 minus lightgbm,1M,0.0983012,0.0773997,0.120105,121813,0
 all,ap,tabpfn-v4 minus lightgbm,full,0.0559663,0.039506,0.0725777,121813,0
+all,ap,lightgbm,100k to 1M,0.347203,0.298095,0.388355,121813,0
+all,ap,tabpfn-v4,100k to 1M,0.107122,0.0838736,0.132001,121813,0
+all,ap,tabpfn-v4 minus lightgbm,100k to 1M,-0.240081,-0.284169,-0.191041,121813,0
+all,ap,tabpfn-v4 minus lightgbm,100k against 1M,-0.00882128,-0.036172,0.0177671,121813,0
 all,ap,lightgbm,1M to full,0.0624008,0.0388304,0.0852375,121813,0
 all,ap,tabpfn-v4,1M to full,0.0200659,0.00713241,0.0332699,121813,0
 all,ap,tabpfn-v4 minus lightgbm,1M to full,-0.0423349,-0.0642763,-0.0198795,121813,0
 all,ap,tabpfn-v4 minus lightgbm,1M against full,0.0359004,0.0174447,0.0550691,121813,0
+all,alerts_to_catch_0.9,lightgbm,100k,16851.5,13147.1,20913.2,121813,0
 all,alerts_to_catch_0.9,lightgbm,1M,4058.04,3499.18,4732.81,121813,0
 all,alerts_to_catch_0.9,lightgbm,full,3214.66,2810.54,3779.52,121813,0
+all,alerts_to_catch_0.9,tabpfn-v4,100k,4213.74,3587.12,4873.19,121813,0
 all,alerts_to_catch_0.9,tabpfn-v4,1M,2682.68,2398.47,2981.01,121813,0
 all,alerts_to_catch_0.9,tabpfn-v4,full,2591.85,2201.75,2941,121813,0
+all,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,100k,-12637.7,-16660.6,-9004.37,121813,0
 all,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,1M,-1375.36,-1959.56,-908.255,121813,0
 all,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,full,-622.803,-999.08,-376.277,121813,0
+all,alerts_to_catch_0.9,lightgbm,100k to 1M,-12793.4,-16817,-9147.42,121813,0
+all,alerts_to_catch_0.9,tabpfn-v4,100k to 1M,-1531.06,-2063.04,-1025.03,121813,0
+all,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,100k to 1M,11262.4,7603.06,15362.5,121813,0
+all,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,100k against 1M,155.701,-467.102,713.629,121813,0
 all,alerts_to_catch_0.9,lightgbm,1M to full,-843.379,-1323.46,-389.252,121813,0
 all,alerts_to_catch_0.9,tabpfn-v4,1M to full,-90.8255,-376.277,116.776,121813,0
 all,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,1M to full,752.554,259.501,1271.56,121813,0
 all,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,1M against full,-531.978,-960.155,-272.476,121813,0
+all,recall@0.005,lightgbm,100k,0.803089,0.767885,0.835259,121813,0
 all,recall@0.005,lightgbm,1M,0.956977,0.944047,0.969885,121813,0
 all,recall@0.005,lightgbm,full,0.979592,0.969851,0.987988,121813,0
+all,recall@0.005,tabpfn-v4,100k,0.956977,0.945004,0.96944,121813,0
 all,recall@0.005,tabpfn-v4,1M,0.991726,0.98501,0.996515,121813,0
 all,recall@0.005,tabpfn-v4,full,0.993933,0.989834,0.997618,121813,0
+all,recall@0.005,tabpfn-v4 minus lightgbm,100k,0.153889,0.121422,0.189236,121813,0
 all,recall@0.005,tabpfn-v4 minus lightgbm,1M,0.034749,0.0226977,0.046235,121813,0
 all,recall@0.005,tabpfn-v4 minus lightgbm,full,0.0143409,0.00704515,0.0229579,121813,0
+all,recall@0.005,lightgbm,100k to 1M,0.153889,0.121835,0.187639,121813,0
+all,recall@0.005,tabpfn-v4,100k to 1M,0.034749,0.023976,0.0443654,121813,0
+all,recall@0.005,tabpfn-v4 minus lightgbm,100k to 1M,-0.11914,-0.154757,-0.086338,121813,0
+all,recall@0.005,tabpfn-v4 minus lightgbm,100k against 1M,0,-0.0133272,0.0135726,121813,0
 all,recall@0.005,lightgbm,1M to full,0.0226145,0.013068,0.0324307,121813,0
 all,recall@0.005,tabpfn-v4,1M to full,0.00220629,-0.00213112,0.00811366,121813,0
 all,recall@0.005,tabpfn-v4 minus lightgbm,1M to full,-0.0204082,-0.031004,-0.00936435,121813,0
 all,recall@0.005,tabpfn-v4 minus lightgbm,1M against full,0.0121346,0.00372732,0.0202085,121813,0
+shortcut,ap,lightgbm,100k,0.401398,0.35092,0.461562,121813,0
 shortcut,ap,lightgbm,1M,0.6582,0.607186,0.709824,121813,0
 shortcut,ap,lightgbm,full,0.739975,0.691585,0.788044,121813,0
+shortcut,ap,tabpfn-v4,100k,0.662473,0.606344,0.722198,121813,0
 shortcut,ap,tabpfn-v4,1M,0.798256,0.7531,0.838874,121813,0
 shortcut,ap,tabpfn-v4,full,0.839043,0.798913,0.87542,121813,0
+shortcut,ap,tabpfn-v4 minus lightgbm,100k,0.261075,0.211219,0.303616,121813,0
 shortcut,ap,tabpfn-v4 minus lightgbm,1M,0.140057,0.105865,0.17394,121813,0
 shortcut,ap,tabpfn-v4 minus lightgbm,full,0.0990682,0.0719128,0.126484,121813,0
+shortcut,ap,lightgbm,100k to 1M,0.256802,0.205392,0.300903,121813,0
+shortcut,ap,tabpfn-v4,100k to 1M,0.135783,0.0999324,0.167986,121813,0
+shortcut,ap,tabpfn-v4 minus lightgbm,100k to 1M,-0.121019,-0.169255,-0.0693298,121813,0
+shortcut,ap,tabpfn-v4 minus lightgbm,100k against 1M,0.00427312,-0.0355695,0.0462077,121813,0
 shortcut,ap,lightgbm,1M to full,0.081775,0.0434472,0.118451,121813,0
 shortcut,ap,tabpfn-v4,1M to full,0.0407866,0.0184174,0.0622408,121813,0
 shortcut,ap,tabpfn-v4 minus lightgbm,1M to full,-0.0409884,-0.0772609,-0.00157171,121813,0
 shortcut,ap,tabpfn-v4 minus lightgbm,1M against full,0.0582816,0.0264255,0.0895491,121813,0
+shortcut,alerts_to_catch_0.9,lightgbm,100k,11314.9,8942.67,13609.9,121813,0
 shortcut,alerts_to_catch_0.9,lightgbm,1M,4035.91,3387.14,4900.24,121813,0
 shortcut,alerts_to_catch_0.9,lightgbm,full,2829.23,2432.98,3303.2,121813,0
+shortcut,alerts_to_catch_0.9,tabpfn-v4,100k,3594.76,3054.07,4382.03,121813,0
 shortcut,alerts_to_catch_0.9,tabpfn-v4,1M,2193.46,1954.57,2447.35,121813,0
 shortcut,alerts_to_catch_0.9,tabpfn-v4,full,2037.75,1751.62,2300.95,121813,0
+shortcut,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,100k,-7720.16,-9861.38,-5488.45,121813,0
 shortcut,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,1M,-1842.46,-2659.89,-1271.23,121813,0
 shortcut,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,full,-791.479,-1141.81,-519.003,121813,0
+shortcut,alerts_to_catch_0.9,lightgbm,100k to 1M,-7279.01,-9381.3,-5164.08,121813,0
+shortcut,alerts_to_catch_0.9,tabpfn-v4,100k to 1M,-1401.31,-2154.19,-934.205,121813,0
+shortcut,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,100k to 1M,5877.71,3749.79,7928.09,121813,0
+shortcut,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,100k against 1M,-441.152,-1180.73,260.15,121813,0
 shortcut,alerts_to_catch_0.9,lightgbm,1M to full,-1206.68,-1894.36,-687.679,121813,0
 shortcut,alerts_to_catch_0.9,tabpfn-v4,1M to full,-155.701,-376.277,12.9751,121813,0
 shortcut,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,1M to full,1050.98,480.077,1803.53,121813,0
 shortcut,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,1M against full,-635.778,-1012.06,-337.352,121813,0
+shortcut,recall@0.005,lightgbm,100k,0.857371,0.83333,0.884293,121813,0
 shortcut,recall@0.005,lightgbm,1M,0.953785,0.937649,0.967577,121813,0
 shortcut,recall@0.005,lightgbm,full,0.979283,0.969205,0.988019,121813,0
+shortcut,recall@0.005,tabpfn-v4,100k,0.96494,0.951461,0.974848,121813,0
 shortcut,recall@0.005,tabpfn-v4,1M,0.993625,0.988694,0.997573,121813,0
 shortcut,recall@0.005,tabpfn-v4,full,0.996813,0.992913,0.999233,121813,0
+shortcut,recall@0.005,tabpfn-v4 minus lightgbm,100k,0.10757,0.0820419,0.128961,121813,0
 shortcut,recall@0.005,tabpfn-v4 minus lightgbm,1M,0.0398406,0.026604,0.0563149,121813,0
 shortcut,recall@0.005,tabpfn-v4 minus lightgbm,full,0.0175299,0.00900882,0.0269566,121813,0
+shortcut,recall@0.005,lightgbm,100k to 1M,0.0964143,0.0704003,0.117933,121813,0
+shortcut,recall@0.005,tabpfn-v4,100k to 1M,0.0286853,0.0198673,0.0420037,121813,0
+shortcut,recall@0.005,tabpfn-v4 minus lightgbm,100k to 1M,-0.0677291,-0.0885686,-0.0403945,121813,0
+shortcut,recall@0.005,tabpfn-v4 minus lightgbm,100k against 1M,0.0111554,-0.00395593,0.0264222,121813,0
 shortcut,recall@0.005,lightgbm,1M to full,0.025498,0.0150194,0.0387477,121813,0
 shortcut,recall@0.005,tabpfn-v4,1M to full,0.00318725,-0.00150156,0.00778409,121813,0
 shortcut,recall@0.005,tabpfn-v4 minus lightgbm,1M to full,-0.0223108,-0.0366906,-0.010769,121813,0
 shortcut,recall@0.005,tabpfn-v4 minus lightgbm,1M against full,0.0143426,0.00592192,0.0240137,121813,0
+other,ap,lightgbm,100k,0.15133,0.101501,0.234925,121813,0
 other,ap,lightgbm,1M,0.804359,0.73636,0.859507,121813,0
 other,ap,lightgbm,full,0.87707,0.815088,0.924527,121813,0
+other,ap,tabpfn-v4,100k,0.754371,0.66457,0.835084,121813,0
 other,ap,tabpfn-v4,1M,0.890108,0.835328,0.933614,121813,0
 other,ap,tabpfn-v4,full,0.887219,0.826682,0.937916,121813,0
+other,ap,tabpfn-v4 minus lightgbm,100k,0.603041,0.500482,0.683233,121813,0
 other,ap,tabpfn-v4 minus lightgbm,1M,0.0857484,0.0559254,0.11845,121813,0
 other,ap,tabpfn-v4 minus lightgbm,full,0.0101484,-0.00641591,0.0253897,121813,0
+other,ap,lightgbm,100k to 1M,0.65303,0.572477,0.708235,121813,0
+other,ap,tabpfn-v4,100k to 1M,0.135737,0.0837977,0.194792,121813,0
+other,ap,tabpfn-v4 minus lightgbm,100k to 1M,-0.517293,-0.600133,-0.412269,121813,0
+other,ap,tabpfn-v4 minus lightgbm,100k against 1M,-0.0499882,-0.107057,0.00271536,121813,0
 other,ap,lightgbm,1M to full,0.0727108,0.0441792,0.104794,121813,0
 other,ap,tabpfn-v4,1M to full,-0.00288924,-0.0243032,0.0164846,121813,0
 other,ap,tabpfn-v4 minus lightgbm,1M to full,-0.0756001,-0.110315,-0.0437701,121813,0
 other,ap,tabpfn-v4 minus lightgbm,1M against full,0.0130376,-0.00784362,0.0322313,121813,0
+other,alerts_to_catch_0.9,lightgbm,100k,38752.7,18346.1,52929.1,121813,0
 other,alerts_to_catch_0.9,lightgbm,1M,1825.66,1191.94,2545.75,121813,0
 other,alerts_to_catch_0.9,lightgbm,full,1397.48,666.886,3647.02,121813,0
+other,alerts_to_catch_0.9,tabpfn-v4,100k,3291.84,1806.13,4167.82,121813,0
 other,alerts_to_catch_0.9,tabpfn-v4,1M,1319.63,592.997,2081.87,121813,0
 other,alerts_to_catch_0.9,tabpfn-v4,full,1942.43,511.018,3040.21,121813,0
+other,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,100k,-35460.9,-49934.5,-14995.6,121813,0
 other,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,1M,-506.028,-895.28,-38.9252,121813,0
 other,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,full,544.953,-947.18,908.255,121813,0
+other,alerts_to_catch_0.9,lightgbm,100k to 1M,-36927,-51262.2,-16374.2,121813,0
+other,alerts_to_catch_0.9,tabpfn-v4,100k to 1M,-1972.21,-2322.54,-1025.03,121813,0
+other,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,100k to 1M,34954.8,14465.9,49837.6,121813,0
+other,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,100k against 1M,1466.18,453.803,1972.21,121813,0
 other,alerts_to_catch_0.9,lightgbm,1M to full,-428.177,-856.354,1349.73,121813,0
 other,alerts_to_catch_0.9,tabpfn-v4,1M to full,622.803,-402.227,1128.83,121813,0
 other,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,1M to full,1050.98,-623.128,1570.31,121813,0
 other,alerts_to_catch_0.9,tabpfn-v4 minus lightgbm,1M against full,-77.8504,-1661.46,428.177,121813,0
+other,recall@0.005,lightgbm,100k,0.715054,0.631491,0.796026,121813,0
 other,recall@0.005,lightgbm,1M,0.980287,0.963338,0.993645,121813,0
 other,recall@0.005,lightgbm,full,0.991039,0.98158,0.998224,121813,0
+other,recall@0.005,tabpfn-v4,100k,0.96595,0.940789,0.982836,121813,0
 other,recall@0.005,tabpfn-v4,1M,0.992832,0.980768,1,121813,0
 other,recall@0.005,tabpfn-v4,full,0.994624,0.987705,1,121813,0
+other,recall@0.005,tabpfn-v4 minus lightgbm,100k,0.250896,0.164177,0.336403,121813,0
 other,recall@0.005,tabpfn-v4 minus lightgbm,1M,0.0125448,-3.73692e-05,0.0292405,121813,0
 other,recall@0.005,tabpfn-v4 minus lightgbm,full,0.00358423,-0.00486243,0.0128226,121813,0
+other,recall@0.005,lightgbm,100k to 1M,0.265233,0.183573,0.350787,121813,0
+other,recall@0.005,tabpfn-v4,100k to 1M,0.0268817,0.0150087,0.0448848,121813,0
+other,recall@0.005,tabpfn-v4 minus lightgbm,100k to 1M,-0.238351,-0.323681,-0.150437,121813,0
+other,recall@0.005,tabpfn-v4 minus lightgbm,100k against 1M,-0.0143369,-0.0371058,0.00357223,121813,0
 other,recall@0.005,lightgbm,1M to full,0.0107527,0,0.0242841,121813,0
 other,recall@0.005,tabpfn-v4,1M to full,0.00179211,-0.00523793,0.0099818,121813,0
 other,recall@0.005,tabpfn-v4 minus lightgbm,1M to full,-0.00896057,-0.0258832,0.00350293,121813,0

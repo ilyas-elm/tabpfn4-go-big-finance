@@ -139,50 +139,53 @@ LightGBM first, then TabPFN-4 below. The task is to spot laundering among 1,558,
 
 ### TabPFN-4 on SAML-D
 
-The sending bank's view only, 33 input columns, seed 0. Both runs were made on 19 December 2026 with the same client version, model file and number of estimators as the HMDA runs. Source: [results/runs.csv](results/runs.csv) and the `samld` `tabpfn-v4` files in [results/runs](results/runs).
+The sending bank's view only, 33 input columns, seed 0. The full-size and 1M runs were made on 19 December 2026, the 100k run on 20 December, all with the same client version, model file and number of estimators as the HMDA runs. Source: [results/runs.csv](results/runs.csv) and the `samld` `tabpfn-v4` files in [results/runs](results/runs).
 
 **Test set.** All 1,813 laundering transfers of the test window and 120,000 of the other 1,557,008, drawn at random and weighted by 12.98 so that AP and alert counts stand for the whole window. The set was fixed before any TabPFN-4 run on SAML-D. LightGBM is scored on the same rows, which is why its numbers here differ from the whole-window numbers above.
 
-| | Full size | 1M rows |
-|---|---|---|
-| Training rows sent | 7,946,031 | 1,000,000 |
-| Server time, preparing the training rows | 90.5 s | 11.8 s |
-| Server time, prediction | 814.3 s | 53.9 s |
-| Total time seen from the laptop, with upload | 945 s | 82 s |
-| Tokens quoted beforehand | 2,499,826 | 2,499,826 |
-| Tokens charged | 2,499,826 | 2,499,826 |
-| Training rows used, according to the server | not reported | not reported |
-| Fit job ID | `01a28b9e-6149-7ef0-9a14-3ec5d8909345` | `01a28bac-9845-7353-90d8-6776d8a07800` |
-| Prediction job ID | `01a28b9f-e806-7ce2-a905-fc62d4e211d3` | `01a28bac-cffa-7cd3-bb80-8a21857be66e` |
+| | Full size | 1M rows | 100k rows |
+|---|---|---|---|
+| Training rows sent | 7,946,031 | 1,000,000 | 100,000 |
+| Server time, preparing the training rows | 90.5 s | 11.8 s | 1.4 s |
+| Server time, prediction | 814.3 s | 53.9 s | 6.0 s |
+| Total time seen from the laptop, with upload | 945 s | 82 s | 12 s |
+| Tokens quoted beforehand | 2,499,826 | 2,499,826 | 110,551 |
+| Tokens charged | 2,499,826 | 2,499,826 | 110,551 |
+| Training rows used, according to the server | not reported | not reported | not reported |
+| Fit job ID | `01a28b9e-6149-7ef0-9a14-3ec5d8909345` | `01a28bac-9845-7353-90d8-6776d8a07800` | `01a290d1-542e-7982-98f3-857a8e060582` |
+| Prediction job ID | `01a28b9f-e806-7ce2-a905-fc62d4e211d3` | `01a28bac-cffa-7cd3-bb80-8a21857be66e` | `01a290d1-5fba-7482-9364-455edddd8358` |
 
 The server does not report a row count here either. Prediction took 15.1 times as long for 7.9 times as many rows, and preparing the training rows 7.7 times as long.
 
 95% ranges from 2,000 bootstrap resamples of whole sending accounts, the same resample for both models; they do not cover the seed. LightGBM is seed 0, which at full size was the best of its three seeds on this test set (0.795 to 0.836). Each case group keeps every non-laundering transfer and only its own laundering ones: 1,255 flagged by the shortcut, 558 others. Source: [results/samld_tabpfn_vs_lightgbm.csv](results/samld_tabpfn_vs_lightgbm.csv).
 
-| AP | Model | 1M rows | Full size | Gain, 1M to full |
-|---|---|---|---|---|
-| All cases | TabPFN-4 | 0.872 | 0.892 | +0.020 (+0.007 to +0.033) |
-| All cases | LightGBM | 0.773 | 0.836 | +0.062 (+0.039 to +0.085) |
-| Cases the shortcut flags | TabPFN-4 | 0.798 | 0.839 | +0.041 (+0.018 to +0.062) |
-| Cases the shortcut flags | LightGBM | 0.658 | 0.740 | +0.082 (+0.043 to +0.118) |
-| Other cases | TabPFN-4 | 0.890 | 0.887 | −0.003 (−0.024 to +0.016) |
-| Other cases | LightGBM | 0.804 | 0.877 | +0.073 (+0.044 to +0.105) |
+| AP | Model | 100k rows | 1M rows | Full size | Gain, 100k to 1M | Gain, 1M to full |
+|---|---|---|---|---|---|---|
+| All cases | TabPFN-4 | 0.765 | 0.872 | 0.892 | +0.107 (+0.084 to +0.132) | +0.020 (+0.007 to +0.033) |
+| All cases | LightGBM | 0.426 | 0.773 | 0.836 | +0.347 (+0.298 to +0.388) | +0.062 (+0.039 to +0.085) |
+| Cases the shortcut flags | TabPFN-4 | 0.662 | 0.798 | 0.839 | +0.136 (+0.100 to +0.168) | +0.041 (+0.018 to +0.062) |
+| Cases the shortcut flags | LightGBM | 0.401 | 0.658 | 0.740 | +0.257 (+0.205 to +0.301) | +0.082 (+0.043 to +0.118) |
+| Other cases | TabPFN-4 | 0.754 | 0.890 | 0.887 | +0.136 (+0.084 to +0.195) | −0.003 (−0.024 to +0.016) |
+| Other cases | LightGBM | 0.151 | 0.804 | 0.877 | +0.653 (+0.572 to +0.708) | +0.073 (+0.044 to +0.105) |
 
 | TabPFN-4 minus LightGBM, AP | All cases | Cases the shortcut flags | Other cases |
 |---|---|---|---|
+| Both at 100k rows | +0.338 (+0.291 to +0.381) | +0.261 (+0.211 to +0.304) | +0.603 (+0.500 to +0.683) |
 | Both at 1M rows | +0.098 (+0.077 to +0.120) | +0.140 (+0.106 to +0.174) | +0.086 (+0.056 to +0.118) |
 | Both at full size | +0.056 (+0.040 to +0.073) | +0.099 (+0.072 to +0.126) | +0.010 (−0.006 to +0.025) |
+| TabPFN-4 at 100k, LightGBM at 1M | −0.009 (−0.036 to +0.018) | +0.004 (−0.036 to +0.046) | −0.050 (−0.107 to +0.003) |
 | TabPFN-4 at 1M, LightGBM at full size | +0.036 (+0.017 to +0.055) | +0.058 (+0.026 to +0.090) | +0.013 (−0.008 to +0.032) |
+| TabPFN-4's gain minus LightGBM's, 100k to 1M | −0.240 (−0.284 to −0.191) | −0.121 (−0.169 to −0.069) | −0.517 (−0.600 to −0.412) |
 | TabPFN-4's gain minus LightGBM's, 1M to full | −0.042 (−0.064 to −0.020) | −0.041 (−0.077 to −0.002) | −0.076 (−0.110 to −0.044) |
 
-| Alerts to catch 90% | Model | 1M rows | Full size | Change, 1M to full |
-|---|---|---|---|---|
-| All cases | TabPFN-4 | 2,683 | 2,592 | −91 (−376 to +117) |
-| All cases | LightGBM | 4,058 | 3,215 | −843 (−1,323 to −389) |
-| Cases the shortcut flags | TabPFN-4 | 2,193 | 2,038 | −156 (−376 to +13) |
-| Cases the shortcut flags | LightGBM | 4,036 | 2,829 | −1,207 (−1,894 to −688) |
-| Other cases | TabPFN-4 | 1,320 | 1,942 | +623 (−402 to +1,129) |
-| Other cases | LightGBM | 1,826 | 1,397 | −428 (−856 to +1,350) |
+| Alerts to catch 90% | Model | 100k rows | 1M rows | Full size | Change, 100k to 1M | Change, 1M to full |
+|---|---|---|---|---|---|---|
+| All cases | TabPFN-4 | 4,214 | 2,683 | 2,592 | −1,531 (−2,063 to −1,025) | −91 (−376 to +117) |
+| All cases | LightGBM | 16,852 | 4,058 | 3,215 | −12,793 (−16,817 to −9,147) | −843 (−1,323 to −389) |
+| Cases the shortcut flags | TabPFN-4 | 3,595 | 2,193 | 2,038 | −1,401 (−2,154 to −934) | −156 (−376 to +13) |
+| Cases the shortcut flags | LightGBM | 11,315 | 4,036 | 2,829 | −7,279 (−9,381 to −5,164) | −1,207 (−1,894 to −688) |
+| Other cases | TabPFN-4 | 3,292 | 1,320 | 1,942 | −1,972 (−2,323 to −1,025) | +623 (−402 to +1,129) |
+| Other cases | LightGBM | 38,753 | 1,826 | 1,397 | −36,927 (−51,262 to −16,374) | −428 (−856 to +1,350) |
 
 On the other cases at full size, LightGBM needs fewer alerts than TabPFN-4 (1,397 against 1,942), but the range of the difference, +545 (−947 to +908), includes zero. The comparison needs the SAML-D data, so `make report` does not rebuild it: run `.venv/bin/python -m gobig.versus compare samld` after `make data`. The repo keeps TabPFN-4's scores for these test transfers, but no SAML-D rows or labels.
 
@@ -229,7 +232,7 @@ A negative difference means TabPFN-4's error is smaller. The last two rows are p
 
 ## Limits
 
-- One TabPFN-4 seed per size: three sizes each for denial and the interest rate, two so far for SAML-D. The shape of its curves between them is unknown, and so is whether they level off before the full size.
+- One TabPFN-4 seed per size: three sizes for each task. The shape of its curves between them is unknown, and so is whether they level off before the full size.
 - One year of one country's data, with a random split. This does not test how the models hold up as conditions change.
 - TabPFN-3.5 was not run. Its 1M-row limit, and TabPFN-4's 10M, are from Prior Labs' documentation.
 - Labels are lenders' decisions, including any bias in them. Fairness was not measured.

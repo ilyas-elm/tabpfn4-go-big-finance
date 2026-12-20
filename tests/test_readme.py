@@ -273,7 +273,7 @@ def test_interest_rate(docs):
             f"({v['all', 'rmse_bp', LG, '1M']:.1f}), by {-x.value:.1f} basis points (range {-x.hi:.1f} to {-x.lo:.1f})") in text  # fmt: skip
     assert f"From 100,000 to 1 million rows its error falls by {-v['all', 'rmse_bp', V4, '100k to 1M']:.1f} points." in text
     assert -v["all", "rmse_bp", V4, "100k to 1M"] > -v["all", "rmse_bp", V4, "1M to full"]  # "less and less"
-    assert "more closely, with 100,000, 1 million and 4.8 million rows" in text
+    assert "ahead on interest rates (with 100,000, 1 million and 4.8 million rows)" in text
     assert f"charged about 2.4 million API tokens ({two[0]['tokens_charged']:,} for the interest rate, 2,416,084 for denial)" in text
     pred = [r["server_time"]["predict"][0]["predict_s"] for r in two]
     assert f"Prediction took {pred[0] / pred[1]:.1f} times as long for {two[0]['n_train'] / two[1]['n_train']:.1f} times as many rows" in app
@@ -305,7 +305,7 @@ def test_samld_tabpfn(docs, runs):
     x, g, o = (c.loc[k] for k in (("all", "ap", DIFF, "1M against full"), ("all", "ap", V4, "1M to full"), ("other", "ap", V4, "1M to full")))
     assert x.lo > 0 and g.lo > 0 and o.lo < 0 < o.hi and c.lo["shortcut", "ap", V4, "1M to full"] > 0
     assert f"already scores above LightGBM with all 7.9 million, by {x.value:.3f} (range {x.lo:.3f} to {x.hi:.3f})" in text
-    assert f"its score rose by {g.value:.3f} (range {g.lo:.3f} to {g.hi:.3f})" in text
+    assert f"From 1 million to 7.9 million rows it rose by {g.value:.3f} (range {g.lo:.3f} to {g.hi:.3f})" in text
     assert f"({signed(o.value)}, range {signed(o.lo)} to {signed(o.hi)})" in text
     for q in ("1M", "full"):  # "ranked simulated money-laundering transfers better, with 1 million and 7.9 million"
         assert c.lo["all", "ap", DIFF, q] > 0 and c.hi["all", A9, DIFF, q] < 0
@@ -317,10 +317,32 @@ def test_samld_tabpfn(docs, runs):
     seg = {"all": "All cases", "shortcut": "Cases the shortcut flags", "other": "Other cases"}
     for s, who in seg.items():
         for m, name in ((V4, "TabPFN-4"), (LG, "LightGBM")):
-            assert f"| {who} | {name} | {v[s, 'ap', m, '1M']:.3f} | {v[s, 'ap', m, 'full']:.3f} | {spread(c.loc[(s, 'ap', m, '1M to full')])} |" in app
+            assert (f"| {who} | {name} | " + " | ".join(f"{v[s, 'ap', m, q]:.3f}" for q in ("100k", "1M", "full")) +
+                    f" | {spread(c.loc[(s, 'ap', m, '100k to 1M')])} | {spread(c.loc[(s, 'ap', m, '1M to full')])} |") in app  # fmt: skip
     assert "| TabPFN-4 at 1M, LightGBM at full size | " + " | ".join(spread(c.loc[(s, "ap", DIFF, "1M against full")]) for s in seg) + " |" in app
     rs = [json.loads((R / "runs" / f"samld-laundering-tabpfn-v4-n{n}-s0-sender_view.json").read_text()) for n in (7_946_031, 1_000_000)]
     for label, f in (("Fit job ID", lambda r: f"`{r['server_fit_id']}`"), ("Prediction job ID", lambda r: f"`{r['server_predict_id']}`"),
                      ("Tokens charged", lambda r: f"{r['tokens_charged']:,}"), ("Server time, prediction", lambda r: f"{r['server_time']['predict'][0]['predict_s']:.1f} s")):  # fmt: skip
         assert f"| {label} | {f(rs[0])} | {f(rs[1])} |" in app
     assert all(r["tokens_quoted"] == r["tokens_charged"] and r["n_test"] == 121_813 for r in rs)
+
+
+
+def test_samld_100k(docs):
+    text, app = docs["README.md"], docs["APPENDIX.md"]
+    c = pd.read_csv(R / "samld_tabpfn_vs_lightgbm.csv").set_index(["rows", "metric", "model", "quantity"])
+    v = c.value
+    x, g = c.loc[("all", "ap", DIFF, "100k against 1M")], c.loc[("all", "ap", V4, "100k to 1M")]
+    assert x.lo < 0 < x.hi and g.lo > 0 and g.value > c.value["all", "ap", V4, "1M to full"]  # "too small to call"; "less and less"
+    assert (f"{v['all', 'ap', V4, '100k']:.3f} against {v['all', 'ap', LG, '1M']:.3f}, a difference too small to call "
+            f"({signed(x.value)}, range {signed(x.lo)} to {signed(x.hi)}). LightGBM with 100,000 rows scores {v['all', 'ap', LG, '100k']:.3f}") in text  # fmt: skip
+    assert f"From 100,000 to 1 million rows its score rose by {g.value:.3f}." in text
+    for q in ("100k", "1M", "full"):  # "ahead on simulated money laundering (with 100,000, 1 million and 7.9 million)"
+        assert c.lo["all", "ap", DIFF, q] > 0
+    assert "on simulated money laundering (with 100,000, 1 million and 7.9 million)" in text
+    for s, who in (("all", "All cases"), ("other", "Other cases")):
+        for m, name in ((V4, "TabPFN-4"), (LG, "LightGBM")):
+            assert (f"| {who} | {name} | " + " | ".join(f"{v[s, 'ap', m, q]:.3f}" for q in ("100k", "1M", "full")) +
+                    f" | {spread(c.loc[(s, 'ap', m, '100k to 1M')])} | {spread(c.loc[(s, 'ap', m, '1M to full')])} |") in app  # fmt: skip
+    r = json.loads((R / "runs" / "samld-laundering-tabpfn-v4-n100000-s0-sender_view.json").read_text())
+    assert r["tokens_quoted"] == r["tokens_charged"] and f"`{r['server_fit_id']}`" in app

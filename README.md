@@ -8,7 +8,7 @@ On a score where 1.0 is perfect, that is 0.730 against 0.700 at small lenders, a
 
 ![Two line charts of average precision against training rows. TabPFN-4 is above LightGBM, tuned or not, at 100,000, 1 million and 7 million rows, with a much wider gap for applicants at small lenders. Tuned LightGBM, dashed, lies almost on top of the first settings.](plots/hmda_denial_ap.png)
 
-- **TabPFN-4 beat LightGBM with 100,000, 1 million and 7 million rows, the three sizes we tested,** by most at small lenders. It also predicted interest rates more closely, with 100,000, 1 million and 4.8 million rows, and ranked simulated money-laundering transfers better, with 1 million and 7.9 million.
+- **TabPFN-4 beat LightGBM with 100,000, 1 million and 7 million rows, the three sizes we tested,** by most at small lenders. It was also ahead on interest rates (with 100,000, 1 million and 4.8 million rows) and on simulated money laundering (with 100,000, 1 million and 7.9 million).
 - **More rows still help TabPFN-4.** At small lenders its score goes from 0.659 with 100,000 rows to 0.730 with 1 million. With all 7 million, its score rises to 0.769 at small lenders and 0.869 across all applicants.
 - **Cautions.** LightGBM gains *more* from the extra rows than TabPFN-4 does, and TabPFN-4 was run only once per size. Tuning LightGBM did not close the gap.
 
@@ -115,7 +115,7 @@ With the sending bank's view, going from 1 million rows to all of them cut Light
 
 We then gave TabPFN-4 the sending bank's view. Both models are scored on one fixed test set: all 1,813 laundering transfers from the test period and 120,000 of the others, weighted to stand for all of them.
 
-![Line chart of average precision against training rows on SAML-D. TabPFN-4 is above LightGBM at 1 million and 7.9 million rows. LightGBM rises steeply up to about 3 million rows, TabPFN-4 only a little from 1 million to 7.9 million.](plots/samld_tabpfn_ap.png)
+![Line chart of average precision against training rows on SAML-D. TabPFN-4 is above LightGBM at 100,000, 1 million and 7.9 million rows. LightGBM rises steeply up to about 3 million rows; TabPFN-4 starts much higher and rises less.](plots/samld_tabpfn_ap.png)
 
 | Sending bank's view, the same test set | LightGBM, 1M rows | LightGBM, 7.9M rows | TabPFN-4, 1M rows | TabPFN-4, 7.9M rows |
 |---|---|---|---|---|
@@ -123,7 +123,8 @@ We then gave TabPFN-4 the sending bank's view. Both models are scored on one fix
 | Transfers to check, riskiest first, to catch 90% of the laundering (fewer is better) | 4,058 | 3,215 | 2,683 | **2,592** |
 
 - **With 1 million rows, TabPFN-4 already scores above LightGBM with all 7.9 million,** by 0.036 (range 0.017 to 0.055).
-- **More rows help TabPFN-4 a little, and measurably only on the cases the shortcut flags.** From 1 million to 7.9 million rows its score rose by 0.020 (range 0.007 to 0.033). On the other cases it did not change measurably (−0.003, range −0.024 to +0.016).
+- **With only 100,000 rows, TabPFN-4 scores about what LightGBM reaches with 1 million:** 0.765 against 0.773, a difference too small to call (−0.009, range −0.036 to +0.018). LightGBM with 100,000 rows scores 0.426.
+- **More rows help TabPFN-4, but less and less, and past 1 million measurably only on the cases the shortcut flags.** From 100,000 to 1 million rows its score rose by 0.107. From 1 million to 7.9 million rows it rose by 0.020 (range 0.007 to 0.033). On the other cases it did not change measurably past 1 million (−0.003, range −0.024 to +0.016).
 - **LightGBM's line is one fit, and at 7.9 million rows it was the best of three** (0.795 to 0.836). The data is computer-generated, so treat this as a test of the method, not of real banks.
 
 ## What this does not show
