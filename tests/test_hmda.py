@@ -118,7 +118,8 @@ def test_download_unzips_and_records_the_source(tmp_path, monkeypatch):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("2023_public_lar_csv.csv", "lei,action_taken\nA,1\n")
-    monkeypatch.setattr(urllib.request, "urlopen", lambda req: io.BytesIO(buf.getvalue()))
+    contexts = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, context: contexts.append(context) or io.BytesIO(buf.getvalue()))
     monkeypatch.setattr(config, "RESULTS", tmp_path / "results")
     with pytest.raises(SystemExit, match="No download address"):
         monkeypatch.setattr(hmda, "RELEASE_URL", "")
@@ -126,6 +127,8 @@ def test_download_unzips_and_records_the_source(tmp_path, monkeypatch):
     monkeypatch.setattr(hmda, "RELEASE_URL", "https://example.test/file.zip")
     csv = hmda.download(tmp_path / "raw")
     assert csv.read_text() == "lei,action_taken\nA,1\n" and not (tmp_path / "raw" / "2023_public_lar_csv.part").exists()
+    pytest.importorskip("certifi")  # GitHub's certificate is checked against certifi's list, not only the system's
+    assert len(contexts) == 1 and contexts[0].verify_mode.name == "CERT_REQUIRED" and contexts[0].cert_store_stats()["x509_ca"] > 50
     first = hmda.source_record(csv)
     assert first.bytes.iloc[0] == csv.stat().st_size and len(first.sha256.iloc[0]) == 64
     assert hmda.source_record(csv).equals(first)

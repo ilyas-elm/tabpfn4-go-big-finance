@@ -19,7 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 api = ["tabpfn-client>=0.11.5"]
-data = ["kaggle>=1.6"]
+data = ["kaggle>=1.6", "certifi"]
 dev = ["pytest>=8"]
 
 [tool.setuptools.packages.find]

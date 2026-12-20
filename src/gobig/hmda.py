@@ -84,8 +84,17 @@ SOURCE_NAME = "2023_public_lar_csv.csv"
 def download(dest: Path) -> Path:
     """Fetch and unzip our copy of the public file into dest/ (4.3 GB unzipped)."""
     import shutil
+    import ssl
+    import urllib.error
     import urllib.request
     import zipfile
+
+    try:  # python.org's Python on macOS has no certificates of its own until "Install Certificates" is run
+        import certifi
+
+        tls = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        tls = ssl.create_default_context()
 
     dest.mkdir(parents=True, exist_ok=True)
     zipped = dest / (SOURCE_NAME.removesuffix(".csv") + ".zip")
@@ -94,8 +103,14 @@ def download(dest: Path) -> Path:
             raise SystemExit("No download address is set yet. Use a local copy: python -m gobig.hmda --csv <file>")
         print(f"downloading {RELEASE_URL}", flush=True)
         req = urllib.request.Request(RELEASE_URL, headers={"User-Agent": "gobig-research-script"})
-        with urllib.request.urlopen(req) as r, open(zipped.with_suffix(".part"), "wb") as f:
-            shutil.copyfileobj(r, f, length=1 << 22)
+        try:
+            with urllib.request.urlopen(req, context=tls) as r, open(zipped.with_suffix(".part"), "wb") as f:
+                shutil.copyfileobj(r, f, length=1 << 22)
+        except urllib.error.URLError as e:
+            if isinstance(e.reason, ssl.SSLCertVerificationError):
+                raise SystemExit(f"Could not check GitHub's certificate: {e.reason}. Run `make setup` (it installs certifi), or "
+                                 "on a python.org Python for macOS run its 'Install Certificates.command'.") from e  # fmt: skip
+            raise
         zipped.with_suffix(".part").rename(zipped)
     with zipfile.ZipFile(zipped) as z:
         name = next(n for n in z.namelist() if n.endswith(".csv"))
