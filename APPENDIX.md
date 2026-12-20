@@ -284,7 +284,7 @@ A negative difference means TabPFN-4's error is smaller. The last two rows are p
 
 Run `make setup` first for anything beyond the first two. The saved TabPFN-4 scores are reused, so none of these commands spends tokens. The HMDA step stops if the file is not the exact one used here, so saved scores are never matched to different applications.
 
-To repeat the TabPFN-4 runs themselves, build the HMDA data, delete the three `tabpfn-v4` files in `results/runs`, then run:
+To repeat the first three TabPFN-4 denial runs, build the HMDA data, delete `hmda_denial-denial-tabpfn-v4-n6996607-s0.json`, `hmda_denial-denial-tabpfn-v4-n1000000-s0.json` and `hmda_denial-denial-tabpfn-v4-n100000-s0.json` in `results/runs`, then run:
 
 ```bash
 .venv/bin/python -m gobig.decisive full
@@ -300,4 +300,4 @@ To repeat the TabPFN-4 runs themselves, build the HMDA data, delete the three `t
 
 Each command asks for your Prior Labs token and checks the price before sending anything. Together they were charged 4,926,007 tokens when we ran them. The 100k run was first made by `gobig.sweep`, our run queue, which sends the same request.
 
-The interest-rate runs were made by `.venv/bin/python -m gobig.sweep run`, which makes every planned run that is not yet in `results/runs`, checks each price first and stays within the daily token limit. Delete their three files to repeat them. `gobig.sweep check` shows the prices without spending anything.
+The other eight TabPFN-4 runs (interest rate and SAML-D at three sizes each, and denial with seed 1 at two) were made by `.venv/bin/python -m gobig.sweep run`. It makes every planned run that is not yet in `results/runs`, checks each price first and stays within the daily token limit. Delete a run's file in `results/runs` to repeat it; the SAML-D runs also need the SAML-D data. `gobig.sweep check` shows the prices without spending anything.
