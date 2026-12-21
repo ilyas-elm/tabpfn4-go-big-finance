@@ -60,6 +60,28 @@ One comparison is a tie: yes/no calls for all applicants, TabPFN-4 at 1M rows mi
 
 AP depends on how common denials are, so AP levels should not be compared between the two groups (25.0% denied overall, 14.7% at small lenders).
 
+### The result in everyday terms
+
+The README's tables give TabPFN-4 at three sizes. Here both models are side by side at 1M rows and full size, on four measures, with the same 100,000 test applications.
+
+| Applicants at small lenders | LightGBM, 1M rows | LightGBM, 7M rows | TabPFN-4, 1M rows | TabPFN-4, 7M rows |
+|---|---|---|---|---|
+| Of 100 applications it is most sure about, how many were denied | 71 | 76 | 79 | 84 |
+| Share of applications to read, riskiest first, to find 80% of the denials | 36% | 31% | 28% | 25% |
+| Yes/no calls right, out of 100 | 89.7 | 90.8 | 91.4 | 92.0 |
+| Ranking score (AP) | 0.644 | 0.700 | 0.730 | 0.769 |
+
+| All applicants | LightGBM, 1M rows | LightGBM, 7M rows | TabPFN-4, 1M rows | TabPFN-4, 7M rows |
+|---|---|---|---|---|
+| Of 100 applications it is most sure about, how many were denied | 98.6 | 99.3 | 99.5 | 99.7 |
+| Share of applications to read, riskiest first, to find 80% of the denials | 32% | 30% | 29% | 28% |
+| Yes/no calls right, out of 100 | 88.2 | 89.1 | 89.2 | 89.6 |
+| Ranking score (AP) | 0.836 | 0.856 | 0.860 | 0.869 |
+
+"Most sure about" means the 10% of applications the model rates most likely to be denied. At small lenders, 84 in 100 of those had really been denied when TabPFN-4 saw all 7 million rows, up from 79 with 1 million. We picked this figure after the runs, because it is the easiest to picture. The ranking score is the measure we fixed before any TabPFN-4 result.
+
+For scale, always answering "approved" would be right 85.3 times out of 100 at small lenders and 75.0 times overall. Every step from 1M rows to full size in these tables is larger than the uncertainty from the choice of test applications.
+
 ### A second TabPFN-4 seed
 
 On 20 December 2026 we ran TabPFN-4 again on denial with seed 1, at full size and at 1M rows. At 1M rows a new seed draws a different random million applications; at full size the rows are the same and only the model's own randomness changes. Both runs were made by `gobig.sweep`. Source: [results/hmda_seeds.csv](results/hmda_seeds.csv), from `.venv/bin/python -m gobig.decisive seeds`.
@@ -139,6 +161,19 @@ Choice-set AP is seed 0. Test AP is the mean of three seeds on the 100,000 test 
 | 3,000,000 | 4 | 1,023 leaves, 20 rows per leaf, min_data_per_group 30 | 0.8458 → 0.8465 | 0.8479 → 0.8485 | 0.6775 → 0.6817 |
 | 6,996,607 | 4 | 63 leaves, 20 rows per leaf, min_data_per_group 10 | 0.8537 → 0.8540 | 0.8558 → 0.8558 | 0.7013 → 0.7018 |
 
+Side by side with TabPFN-4:
+
+| Ranking score (AP), seed 0 | 100k rows | 1M rows | 7M rows |
+|---|---|---|---|
+| All applicants: LightGBM, first settings | 0.803 | 0.836 | 0.856 |
+| All applicants: LightGBM, tuned | 0.804 | 0.837 | 0.856 |
+| All applicants: TabPFN-4 | 0.841 | 0.860 | 0.869 |
+| Small lenders: LightGBM, first settings | 0.589 | 0.644 | 0.700 |
+| Small lenders: LightGBM, tuned | 0.596 | 0.648 | 0.701 |
+| Small lenders: TabPFN-4 | 0.659 | 0.730 | 0.769 |
+
+Tuning raised LightGBM's score by 0.001 or less across all applicants, and by 0.007 or less at small lenders. TabPFN-4 stays ahead at 100,000, 1 million and 7 million rows, the three sizes where both were run.
+
 With ranges, seed 0 (same bootstrap as above):
 
 | AP | All applicants | Small lenders |
@@ -161,6 +196,8 @@ With ranges, seed 0 (same bootstrap as above):
 
 LightGBM first, then TabPFN-4 below. The task is to spot laundering among 1,558,821 transfers from 1 July to 23 August 2023, 1,813 of them laundering, after training on up to 7,946,031 earlier ones. Three seeds per size.
 
+![Line chart of average precision against training rows for three views. With both accounts' history LightGBM is near perfect from 100,000 rows up. With the sending bank's view it rises from 0.44 to 0.81 and levels off at about 3 million rows. With the transfer alone it stays at 0.10 or below.](plots/samld_views_ap.png)
+
 | What the model sees, AP | 1M rows | 3M rows | 7.9M rows |
 |---|---|---|---|
 | Sending bank's view (main setup) | 0.757 | 0.813 | 0.814 |
@@ -168,7 +205,7 @@ LightGBM first, then TabPFN-4 below. The task is to spot laundering among 1,558,
 | The transfer alone | 0.086 | 0.100 | 0.103 |
 
 - **From 3M rows to all of them,** the main setup's AP changes by +0.002 (95% range −0.013 to +0.019): not measurable.
-- **The simulator leaves a shortcut.** A first-ever transfer between two accounts that were both already active is laundering in every one of the 1,255 cases in the test window. A model that sees both accounts finds it easily, so the main setup uses only what the sending bank would know. **We chose that view after finding the shortcut.**
+- **The simulator leaves a shortcut.** A first-ever transfer between two accounts that were both already active is laundering in every one of the 1,255 cases in the test window. That one rule catches 69% of the cases. A model that sees both accounts finds it easily, so the main setup uses only what the sending bank would know. **We chose that view after finding the shortcut.**
 - **Some early runs were scored on the same July and August window:** LightGBM at 100k to 300k rows, the first look at the shortcut, and a first check of the test-set size. Later choices were made on June.
 - **Alerts needed to catch 90% of the laundering, from 1M rows to all:** 4,367 to 3,520 overall. On the shortcut cases alone the count falls by 1,382 (95% range 699 to 1,903). On the others it falls by 114, with a range from 592 fewer to 1,056 more: not measurable.
 
@@ -274,30 +311,4 @@ A negative difference means TabPFN-4's error is smaller. The last two rows are p
 
 ## Rerunning everything
 
-| Command | What it does | Needs |
-|---|---|---|
-| `make report` | Rebuilds the comparison, findings and plot from saved results | Python 3.10+ |
-| `make test` | Runs the checks on small made-up data | Python 3.10+ |
-| `make hmda-data hmda-lightgbm hmda-checks` | Downloads HMDA (4.3 GB unzipped) and refits LightGBM | several hours |
-| `make data shortcuts lightgbm checks` | The same for SAML-D | a Kaggle account and its API credentials (`KAGGLE_USERNAME` and `KAGGLE_KEY`, or `~/.kaggle/kaggle.json`) |
-| `make all` | All of the above except the tests | all of the above |
-
-Run `make setup` first for anything beyond the first two. The saved TabPFN-4 scores are reused, so none of these commands spends tokens. The HMDA step stops if the file is not the exact one used here, so saved scores are never matched to different applications.
-
-To repeat the first three TabPFN-4 denial runs, build the HMDA data, delete `hmda_denial-denial-tabpfn-v4-n6996607-s0.json`, `hmda_denial-denial-tabpfn-v4-n1000000-s0.json` and `hmda_denial-denial-tabpfn-v4-n100000-s0.json` in `results/runs`, then run:
-
-```bash
-.venv/bin/python -m gobig.decisive full
-```
-
-```bash
-.venv/bin/python -m gobig.decisive small --rows-not-reported-ok
-```
-
-```bash
-.venv/bin/python -m gobig.decisive tiny
-```
-
-Each command asks for your Prior Labs token and checks the price before sending anything. Together they were charged 4,926,007 tokens when we ran them. The 100k run was first made by `gobig.sweep`, our run queue, which sends the same request.
-
-The other eight TabPFN-4 runs (interest rate and SAML-D at three sizes each, and denial with seed 1 at two) were made by `.venv/bin/python -m gobig.sweep run`. It makes every planned run that is not yet in `results/runs`, checks each price first and stays within the daily token limit. Delete a run's file in `results/runs` to repeat it; the SAML-D runs also need the SAML-D data. `gobig.sweep check` shows the prices without spending anything.
+The step-by-step guide, [TUTORIAL.md](TUTORIAL.md), covers every command: rebuilding the results, starting again from the raw data, and repeating the TabPFN-4 runs.
