@@ -98,7 +98,6 @@ Banks must report suspicious transfers, but their analysts can check only a tiny
 
 - **How much TabPFN-4 varies from run to run, beyond one check.** We repeated the two biggest mortgage-denial runs. The ranking scores moved by less than 0.01, and TabPFN-4 with 1 million examples was again ahead of LightGBM with all 7 million. Every other TabPFN-4 number is a single run.
 - **That the server used every example.** It doesn't report how many it used. The signs fit, but they are not proof: see the [appendix](APPENDIX.md#did-the-server-use-all-7-million-rows).
-- **How TabPFN-3.5 would score.** We did not run it.
 - **A forecast.** The public mortgage file has no application dates, so the test applications are a random sample from the same year as the examples.
 - **A tool for deciding on loans.** Race, ethnicity, sex and age were kept out of the inputs, but other fields, such as location, can stand in for them. We did not measure fairness.
 
